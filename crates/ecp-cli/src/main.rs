@@ -87,6 +87,7 @@ fn subcommand_label(cmd: &Commands) -> Option<&'static str> {
         Commands::Admin { command: None } => Some("tui"),
         Commands::Dev { command } => Some(match command {
             commands::dev::DevCommands::PrAnalyze(_) => "pr-analyze",
+            commands::dev::DevCommands::PrGate(_) => "pr-gate",
             commands::dev::DevCommands::UidAudit(_) => "uid-audit",
             commands::dev::DevCommands::VerifyResolver(_) => "verify-resolver",
         }),

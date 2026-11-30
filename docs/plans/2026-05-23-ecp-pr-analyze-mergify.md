@@ -1,5 +1,13 @@
 # `ecp dev pr-analyze` + Mergify Integration Implementation Plan
 
+> **Superseded (2026-11-30).** Mergify was removed in #401; GitHub native auto-merge
+> (`.github/workflows/auto-merge.yml`) merges PRs. The cross-PR gate no longer follows
+> this design: `ecp dev pr-analyze` writes a V2 cache comment (head SHA, changed and
+> reached symbols keyed by file path and name), and `ecp dev pr-gate`
+> (`crates/ecp-cli/src/commands/dev/pr_gate.rs`, run by `ecp-pr-analyze.yml` and
+> `ecp-pr-gate.yml`) posts `ecp/cross-pr-conflict` for every open PR. Read the module
+> docs there for the current rules. This file records the original design only.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship a graph-aware merge queue by feeding ecp impact-graph signals (area / risk / cross-PR semantic conflict) into Mergify via PR labels + commit statuses.

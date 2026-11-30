@@ -1,5 +1,13 @@
 # `ecp dev pr-analyze` + Mergify integration — design
 
+> **Superseded (2026-11-30).** Mergify was removed in #401; GitHub native auto-merge
+> (`.github/workflows/auto-merge.yml`) merges PRs. The cross-PR gate no longer follows
+> this design: `ecp dev pr-analyze` writes a V2 cache comment (head SHA, changed and
+> reached symbols keyed by file path and name), and `ecp dev pr-gate`
+> (`crates/ecp-cli/src/commands/dev/pr_gate.rs`, run by `ecp-pr-analyze.yml` and
+> `ecp-pr-gate.yml`) posts `ecp/cross-pr-conflict` for every open PR. Read the module
+> docs there for the current rules. This file records the original design only.
+
 ## Context
 
 This repo wants a merge queue to handle three pains, ranked:

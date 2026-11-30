@@ -1,62 +1,20 @@
-//! `ecp dev pr-analyze` — classify a PR by area / risk / cross-PR semantic
-//! conflict, emit JSON consumed by `.github/workflows/ecp-pr-analyze.yml`
-//! to apply labels + commit statuses for Mergify routing.
+//! `ecp dev pr-analyze` — classify a PR by area / risk, write its impact
+//! cache comment, and emit JSON that `.github/workflows/ecp-pr-analyze.yml`
+//! turns into labels. `ecp dev pr-gate` turns the caches into the
+//! `ecp/cross-pr-conflict` statuses.
 //!
 //! Black-box wraps `ecp impact --baseline <ref> --format json` (subprocess),
 //! so no tight coupling to impact's internal API.
 
+use crate::commands::dev::pr_gate::{Analysed, Gh, GhCli};
 use crate::commands::impact::BaselinePayload;
 use crate::git::safe_exec;
 use crate::output::OutputFormat;
 use clap::Args;
 use ecp_core::EcpError;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
-
-const CACHE_MARKER: &str = "<!-- ecp-impact-cache:V1 -->";
-// Prefix form (no trailing ` -->`): used by jq `startswith` to match both
-// the plain marker and the `:truncated` suffix variant written on overflow.
-const CACHE_MARKER_PREFIX: &str = "<!-- ecp-impact-cache:V1";
-
-/// Render the cache body with the JSON wrapped in a collapsed `<details>`
-/// block so the PR-conversation view doesn't show a raw JSON array. The
-/// marker stays on line 1 (jq `startswith` invariant), and the JSON stays
-/// on its own line inside the `<details>` so [`parse_cache_body`] can
-/// recover it with a single substring scan.
-fn format_cache_body(
-    marker: &str,
-    json_payload: &str,
-    n_symbols: usize,
-    truncated: bool,
-) -> String {
-    let truncated_tag = if truncated { " · truncated" } else { "" };
-    format!(
-        "{marker}\n\
-         <details><summary>ecp impact cache ({n_symbols} symbols{truncated_tag}) — internal, used by <code>ecp dev pr-analyze</code></summary>\n\
-         \n\
-         {json_payload}\n\
-         \n\
-         </details>"
-    )
-}
-
-/// Extract the JSON array from a cache comment body. Tolerates both the
-/// legacy two-line layout (`marker\n[...]`) and the `<details>`-wrapped
-/// layout produced by [`format_cache_body`]: in both cases the JSON is
-/// the first line that starts with `[`.
-fn parse_cache_body(body: &str) -> Result<Option<Vec<String>>, EcpError> {
-    if body.is_empty() {
-        return Ok(None);
-    }
-    let json_line = body
-        .lines()
-        .find(|line| line.starts_with('['))
-        .ok_or_else(|| EcpError::Serialization("cache body has no JSON line".into()))?;
-    let symbols: Vec<String> = serde_json::from_str(json_line)
-        .map_err(|e| EcpError::Serialization(format!("parse cached impact: {e}")))?;
-    Ok(Some(symbols))
-}
 
 #[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "kebab-case")]
@@ -70,7 +28,7 @@ pub enum Area {
 impl Area {
     /// Wire-format string used for both the `ecp:area-X` GitHub label and
     /// the JSON serialization (matches `#[serde(rename_all = "kebab-case")]`
-    /// on the enum). Keep in sync with the queue name suffix in `.mergify.yml`.
+    /// on the enum).
     pub fn to_kebab(self) -> &'static str {
         match self {
             Area::Parser => "parser",
@@ -100,26 +58,6 @@ impl Risk {
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
-pub struct CrossPrConflict {
-    pub pr: u32,
-    pub overlap_symbols: Vec<String>,
-}
-
-#[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-pub enum CommitState {
-    Success,
-    Pending,
-}
-
-#[derive(Serialize, Debug, PartialEq, Eq)]
-pub struct StatusSuggestion {
-    pub context: String,
-    pub state: CommitState,
-    pub description: String,
-}
-
-#[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct PrAnalyzeOutput {
     pub pr_number: u32,
     pub head_sha: String,
@@ -128,9 +66,7 @@ pub struct PrAnalyzeOutput {
     pub risk: Risk,
     pub impact_size: usize,
     pub changed_symbols: Vec<String>,
-    pub cross_pr_conflicts: Vec<CrossPrConflict>,
     pub suggested_labels: Vec<String>,
-    pub suggested_status: StatusSuggestion,
 }
 
 // ── impact subprocess derived views ──────────────────────────────────────────
@@ -219,18 +155,12 @@ pub struct PrAnalyzeArgs {
     #[arg(long = "pr-head")]
     pub pr_head: String,
 
-    /// PR number — required to look up sibling PRs via gh CLI.
+    /// PR number — names the PR whose cache comment this run writes.
     #[arg(long = "pr-number")]
     pub pr_number: u32,
 
-    /// Label scoping the cross-PR conflict scan. Defaults to `merge-queue`.
-    #[arg(long = "queue-label", default_value = "merge-queue")]
-    pub queue_label: String,
-
-    /// Target branch of this PR. Sibling PRs targeting a different branch
-    /// are excluded from cross-PR conflict scan — Mergify batches per target
-    /// branch and we don't want a PR to develop to spuriously block a PR
-    /// to main on overlapping symbols.
+    /// Target branch of this PR. The cache records it, and `ecp dev pr-gate`
+    /// compares a PR only with PRs into the same branch.
     #[arg(long = "base-branch", default_value = "main")]
     pub base_branch: String,
 
@@ -238,7 +168,7 @@ pub struct PrAnalyzeArgs {
     #[arg(long, default_value = "json")]
     pub format: OutputFormat,
 
-    /// Do not write/update own cache comment, do not call gh mutations.
+    /// Do not write or update the PR's cache comment.
     #[arg(long = "dry-run")]
     pub dry_run: bool,
 }
@@ -257,59 +187,31 @@ pub fn run(args: PrAnalyzeArgs, _cli_graph: &std::path::Path) -> Result<(), EcpE
     let impact_set_names = impact.impact_set_names();
     let risk = classify_risk(impact_set_names.len());
 
-    // 3. Cross-PR conflicts (real gh client unless --dry-run)
-    let changed_symbol_names = impact.changed_symbol_names();
-    let gh = RealGhClient;
-    let conflicts = if args.dry_run {
-        Vec::new() // dry-run skips network — preserves test ergonomics
-    } else {
-        detect_cross_pr_conflicts(
-            &gh,
-            &args.queue_label,
-            &args.base_branch,
-            args.pr_number,
-            &changed_symbol_names,
-        )?
-    };
-
-    // 4. Update own cache comment so future sibling analyses see this PR's impact
-    if !args.dry_run {
-        gh.write_cached_impact(args.pr_number, &impact_set_names)?;
-    }
-
-    // 5. Resolve head/baseline SHAs via git rev-parse for reporting
+    // 3. The head SHA keys the cache: the gate never applies a cache to a
+    //    later push, or to the PR after it is retargeted to another base.
     let head_sha = git_rev_parse(&args.pr_head)?;
     let baseline_sha = git_rev_parse(&args.baseline)?;
+    if !args.dry_run {
+        let analysed = Analysed {
+            base: &args.base_branch,
+            head: &head_sha,
+        };
+        Gh::new(GhCli).write_cache(
+            args.pr_number,
+            analysed,
+            &impact.changed_keys(),
+            &impact.reached_keys(),
+        )?;
+    }
 
-    // 6. Build suggested labels
+    // 4. Build suggested labels
     let mut suggested_labels = Vec::new();
     if let Some(a) = area {
         suggested_labels.push(format!("ecp:area-{}", a.to_kebab()));
     }
     suggested_labels.push(format!("ecp:risk-{}", risk.to_kebab()));
 
-    // 7. Build commit status suggestion
-    let suggested_status = if conflicts.is_empty() {
-        StatusSuggestion {
-            context: "ecp/cross-pr-conflict".to_string(),
-            state: CommitState::Success,
-            description: "No semantic conflict with queued PRs".to_string(),
-        }
-    } else {
-        let prs: Vec<String> = conflicts.iter().map(|c| format!("#{}", c.pr)).collect();
-        let mut desc = format!("Conflicts with {}", prs.join(", "));
-        if desc.len() > 140 {
-            desc.truncate(137);
-            desc.push_str("...");
-        }
-        StatusSuggestion {
-            context: "ecp/cross-pr-conflict".to_string(),
-            state: CommitState::Pending,
-            description: desc,
-        }
-    };
-
-    // 8. Assemble + emit
+    // 5. Assemble + emit
     let out = PrAnalyzeOutput {
         pr_number: args.pr_number,
         head_sha,
@@ -317,10 +219,8 @@ pub fn run(args: PrAnalyzeArgs, _cli_graph: &std::path::Path) -> Result<(), EcpE
         area,
         risk,
         impact_size: impact_set_names.len(),
-        changed_symbols: changed_symbol_names,
-        cross_pr_conflicts: conflicts,
+        changed_symbols: impact.changed_symbol_names(),
         suggested_labels,
-        suggested_status,
     };
 
     match args.format {
@@ -333,7 +233,7 @@ pub fn run(args: PrAnalyzeArgs, _cli_graph: &std::path::Path) -> Result<(), EcpE
         }
         OutputFormat::Llm | OutputFormat::Toon | OutputFormat::Text => {
             return Err(EcpError::InvalidArgument(format!(
-                "pr-analyze only supports --format json (got {:?}); the output is consumed by Mergify CI hooks which require JSON",
+                "pr-analyze only supports --format json (got {:?}); the ecp-pr-analyze workflow reads the output with jq",
                 args.format
             )));
         }
@@ -398,217 +298,6 @@ pub fn classify_risk(impact_size: usize) -> Risk {
         0..=5 => Risk::Low,
         6..=30 => Risk::Medium,
         _ => Risk::High,
-    }
-}
-
-// ── gh API wrapper ───────────────────────────────────────────────────────────
-
-/// PR record returned by `gh pr list --json number,headRefOid`.
-#[derive(Deserialize, Debug, Clone)]
-pub struct SiblingPr {
-    pub number: u32,
-    #[serde(rename = "headRefOid")]
-    #[allow(dead_code)]
-    pub head_ref_oid: String,
-}
-
-/// Abstracted GitHub interactions so the cross-PR conflict logic is testable
-/// without spawning `gh` or hitting the real API.
-pub trait GhClient {
-    /// List open PRs with the given label and target branch, excluding the
-    /// given PR number. `base_branch` filters by target — siblings targeting
-    /// a different branch are out-of-scope for cross-PR conflict.
-    fn list_sibling_prs(
-        &self,
-        queue_label: &str,
-        base_branch: &str,
-        exclude_pr: u32,
-    ) -> Result<Vec<SiblingPr>, EcpError>;
-
-    /// Read the cached ecp impact JSON from a PR's hidden marker comment.
-    /// Returns Ok(None) if no marker comment exists.
-    fn read_cached_impact(&self, pr: u32) -> Result<Option<Vec<String>>, EcpError>;
-
-    /// Write (create or update) the marker comment with this PR's impact set.
-    fn write_cached_impact(&self, pr: u32, impact_set: &[String]) -> Result<(), EcpError>;
-}
-
-use std::collections::BTreeSet;
-
-/// For each sibling PR with the queue label, compute the overlap between
-/// THIS PR's changed_symbols and the sibling's cached impact_set.
-///
-/// If a sibling has no cached impact (e.g. race on near-simultaneous pushes,
-/// or first sibling in a new batch), it is SKIPPED — not reported as a
-/// conflict. Reporting missing-cache as conflict creates a deadlock when
-/// N PRs push together: each sees N-1 uncached siblings and blocks itself.
-/// Mergify's speculative trial catches any actual conflict at test time,
-/// so a missed cache here is a graph-aware-skip not a real safety hole.
-/// A symbol whose name is stable enough to compare ACROSS PRs. Anonymous
-/// nodes are named `<anonymous:line:col>`, so any edit that shifts line numbers
-/// (e.g. inserting a block earlier in the same file) renames every later
-/// anonymous node. Two PRs that both edit one file (e.g. builder.rs) then share
-/// a large set of identical `<anonymous:NNNN>` names purely by line-number
-/// coincidence, producing a spurious cross-PR conflict. Their real overlap is
-/// undetectable by name anyway, so dropping them removes only noise.
-fn is_stable_cross_pr_symbol(name: &str) -> bool {
-    !name.starts_with("<anonymous:")
-}
-
-pub fn detect_cross_pr_conflicts<G: GhClient>(
-    gh: &G,
-    queue_label: &str,
-    base_branch: &str,
-    self_pr: u32,
-    self_changed_symbols: &[String],
-) -> Result<Vec<CrossPrConflict>, EcpError> {
-    let self_set: BTreeSet<&String> = self_changed_symbols
-        .iter()
-        .filter(|s| is_stable_cross_pr_symbol(s))
-        .collect();
-    let siblings = gh.list_sibling_prs(queue_label, base_branch, self_pr)?;
-    let mut out = Vec::new();
-    for sibling in siblings {
-        match gh.read_cached_impact(sibling.number)? {
-            None => {
-                // No cache yet — don't block on graph-unknown. Mergify's
-                // speculative trial catches real conflicts at test time.
-                continue;
-            }
-            Some(other_impact) => {
-                let other_set: BTreeSet<&String> = other_impact
-                    .iter()
-                    .filter(|s| is_stable_cross_pr_symbol(s))
-                    .collect();
-                let overlap: Vec<String> = self_set
-                    .intersection(&other_set)
-                    .map(|s| (*s).clone())
-                    .collect();
-                if !overlap.is_empty() {
-                    out.push(CrossPrConflict {
-                        pr: sibling.number,
-                        overlap_symbols: overlap,
-                    });
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
-pub struct RealGhClient;
-
-impl GhClient for RealGhClient {
-    fn list_sibling_prs(
-        &self,
-        queue_label: &str,
-        base_branch: &str,
-        exclude_pr: u32,
-    ) -> Result<Vec<SiblingPr>, EcpError> {
-        use std::process::Command;
-        let out = Command::new("gh")
-            .args([
-                "pr",
-                "list",
-                "--label",
-                queue_label,
-                "--base",
-                base_branch,
-                "--state",
-                "open",
-                "--json",
-                "number,headRefOid",
-                "--limit",
-                "50",
-            ])
-            .output()
-            .map_err(EcpError::Io)?;
-        if !out.status.success() {
-            return Err(EcpError::GitDiff {
-                reason: format!(
-                    "gh pr list failed: {}",
-                    String::from_utf8_lossy(&out.stderr)
-                ),
-            });
-        }
-        let prs: Vec<SiblingPr> = serde_json::from_slice(&out.stdout)
-            .map_err(|e| EcpError::Serialization(format!("parse gh pr list: {e}")))?;
-        Ok(prs.into_iter().filter(|p| p.number != exclude_pr).collect())
-    }
-
-    fn read_cached_impact(&self, pr: u32) -> Result<Option<Vec<String>>, EcpError> {
-        use std::process::Command;
-        let endpoint = format!("repos/{{owner}}/{{repo}}/issues/{pr}/comments");
-        let jq_filter = format!(".[] | select(.body | startswith(\"{CACHE_MARKER}\")) | .body");
-        let out = Command::new("gh")
-            .args(["api", &endpoint, "--jq", &jq_filter])
-            .output()
-            .map_err(EcpError::Io)?;
-        if !out.status.success() {
-            return Ok(None); // no comments / no access — treat as cache miss
-        }
-        let body = String::from_utf8_lossy(&out.stdout);
-        parse_cache_body(body.trim())
-    }
-
-    fn write_cached_impact(&self, pr: u32, impact_set: &[String]) -> Result<(), EcpError> {
-        use std::process::Command;
-        // Cap JSON at 64_800 — leaves ~700 chars budget for the <details>
-        // wrapper while staying under GH's 65_535-byte comment limit.
-        let mut payload = serde_json::to_string(impact_set)
-            .map_err(|e| EcpError::Serialization(format!("encode impact: {e}")))?;
-        let truncated = payload.len() > 64_800;
-        let marker = if truncated {
-            payload.truncate(64_800);
-            payload.push_str("\"]"); // best-effort close
-                                     // Splice `:truncated` before the closing ` -->` so prefix-match in
-                                     // find-existing still works.
-            "<!-- ecp-impact-cache:V1:truncated -->"
-        } else {
-            CACHE_MARKER
-        };
-        let body = format_cache_body(marker, &payload, impact_set.len(), truncated);
-
-        // Try to find an existing marker comment to PATCH; otherwise POST a new one.
-        let list_endpoint = format!("repos/{{owner}}/{{repo}}/issues/{pr}/comments");
-        let jq_find = format!(".[] | select(.body | startswith(\"{CACHE_MARKER_PREFIX}\")) | .id");
-        let list_out = Command::new("gh")
-            .args(["api", &list_endpoint, "--jq", &jq_find])
-            .output()
-            .map_err(EcpError::Io)?;
-        let existing_id = String::from_utf8_lossy(&list_out.stdout)
-            .lines()
-            .next()
-            .map(str::to_owned)
-            .filter(|s| !s.is_empty());
-
-        // .output() captures gh's stdout (e.g. the new-comment URL from
-        // `gh pr comment`) instead of letting it pass through to our parent
-        // stdout — pr_analyze prints its JSON payload to stdout and the
-        // workflow pipes that to /tmp/analysis.json, so any subprocess
-        // output here would corrupt the JSON and break the downstream jq.
-        let exec = if let Some(id) = existing_id {
-            let patch_endpoint = format!("repos/{{owner}}/{{repo}}/issues/comments/{id}");
-            Command::new("gh")
-                .args(["api", "-X", "PATCH", &patch_endpoint, "-f"])
-                .arg(format!("body={body}"))
-                .output()
-        } else {
-            Command::new("gh")
-                .args(["pr", "comment", &pr.to_string(), "--body", &body])
-                .output()
-        };
-        let out = exec.map_err(EcpError::Io)?;
-        if !out.status.success() {
-            return Err(EcpError::GitDiff {
-                reason: format!(
-                    "gh write comment exit {}: {}",
-                    out.status,
-                    String::from_utf8_lossy(&out.stderr).trim()
-                ),
-            });
-        }
-        Ok(())
     }
 }
 
@@ -685,32 +374,6 @@ mod tests {
     }
 
     #[test]
-    fn cache_body_roundtrip() {
-        let symbols = vec!["fn_a".to_string(), "fn_b".to_string()];
-        let json = serde_json::to_string(&symbols).unwrap();
-        let body = format_cache_body(CACHE_MARKER, &json, symbols.len(), false);
-        assert!(body.starts_with(CACHE_MARKER), "marker on first line");
-        assert!(body.contains("<details>"), "JSON wrapped in <details>");
-        assert!(body.contains("2 symbols"), "summary names symbol count");
-        let parsed = parse_cache_body(&body).unwrap().unwrap();
-        assert_eq!(parsed, symbols);
-    }
-
-    #[test]
-    fn cache_body_legacy_two_line_format_still_parses() {
-        // Pre-collapsible writer left `marker\n[...]` bodies in production
-        // comments; reader must still extract them post-migration.
-        let legacy = "<!-- ecp-impact-cache:V1 -->\n[\"old_fn\",\"older_fn\"]";
-        let parsed = parse_cache_body(legacy).unwrap().unwrap();
-        assert_eq!(parsed, vec!["old_fn", "older_fn"]);
-    }
-
-    #[test]
-    fn cache_body_empty_returns_none() {
-        assert!(parse_cache_body("").unwrap().is_none());
-    }
-
-    #[test]
     fn parse_impact_json_fixture() {
         let raw = include_str!("../../../tests/fixtures/pr_analyze/sample_impact.json");
         let parsed: BaselinePayload = serde_json::from_str(raw).unwrap();
@@ -750,175 +413,5 @@ mod tests {
         let parsed: BaselinePayload = serde_json::from_str(legacy).unwrap();
         assert!(parsed.changed_paths.is_empty());
         assert!(parsed.changed_symbols.is_empty());
-    }
-
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-
-    struct MockGh {
-        siblings: Vec<SiblingPr>,
-        cached: HashMap<u32, Vec<String>>,
-        writes: RefCell<Vec<(u32, Vec<String>)>>,
-    }
-
-    impl MockGh {
-        fn new(siblings: Vec<SiblingPr>, cached: HashMap<u32, Vec<String>>) -> Self {
-            Self {
-                siblings,
-                cached,
-                writes: RefCell::new(Vec::new()),
-            }
-        }
-    }
-
-    impl GhClient for MockGh {
-        fn list_sibling_prs(
-            &self,
-            _label: &str,
-            _base_branch: &str,
-            exclude: u32,
-        ) -> Result<Vec<SiblingPr>, EcpError> {
-            Ok(self
-                .siblings
-                .iter()
-                .filter(|p| p.number != exclude)
-                .cloned()
-                .collect())
-        }
-        fn read_cached_impact(&self, pr: u32) -> Result<Option<Vec<String>>, EcpError> {
-            Ok(self.cached.get(&pr).cloned())
-        }
-        fn write_cached_impact(&self, pr: u32, impact: &[String]) -> Result<(), EcpError> {
-            self.writes.borrow_mut().push((pr, impact.to_vec()));
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn cross_pr_conflict_disjoint() {
-        let mut cached = HashMap::new();
-        cached.insert(101, vec!["FnX".into(), "FnY".into()]);
-        let gh = MockGh::new(
-            vec![SiblingPr {
-                number: 101,
-                head_ref_oid: "abc".into(),
-            }],
-            cached,
-        );
-        let conflicts = detect_cross_pr_conflicts(
-            &gh,
-            "merge-queue",
-            "main",
-            100,
-            &["FnA".to_string(), "FnB".to_string()],
-        )
-        .unwrap();
-        assert!(conflicts.is_empty());
-    }
-
-    #[test]
-    fn cross_pr_conflict_overlap() {
-        let mut cached = HashMap::new();
-        cached.insert(101, vec!["FnA".into(), "FnY".into()]);
-        let gh = MockGh::new(
-            vec![SiblingPr {
-                number: 101,
-                head_ref_oid: "abc".into(),
-            }],
-            cached,
-        );
-        let conflicts = detect_cross_pr_conflicts(
-            &gh,
-            "merge-queue",
-            "main",
-            100,
-            &["FnA".to_string(), "FnB".to_string()],
-        )
-        .unwrap();
-        assert_eq!(conflicts.len(), 1);
-        assert_eq!(conflicts[0].pr, 101);
-        assert_eq!(conflicts[0].overlap_symbols, vec!["FnA"]);
-    }
-
-    /// Anonymous nodes share names by line-number coincidence when two PRs edit
-    /// the same file; they must not register as a cross-PR conflict. A real
-    /// named overlap alongside them still fires (only the anonymous noise drops).
-    #[test]
-    fn cross_pr_conflict_ignores_anonymous_line_noise() {
-        let mut cached = HashMap::new();
-        cached.insert(
-            101,
-            vec!["<anonymous:1977:17>".into(), "<anonymous:2003:17>".into()],
-        );
-        let gh = MockGh::new(
-            vec![SiblingPr {
-                number: 101,
-                head_ref_oid: "abc".into(),
-            }],
-            cached,
-        );
-        let conflicts = detect_cross_pr_conflicts(
-            &gh,
-            "merge-queue",
-            "main",
-            100,
-            &[
-                "<anonymous:1977:17>".to_string(),
-                "<anonymous:2003:17>".to_string(),
-                "FnReal".to_string(),
-            ],
-        )
-        .unwrap();
-        assert!(
-            conflicts.is_empty(),
-            "anonymous-only overlap must not be a conflict: {conflicts:?}"
-        );
-    }
-
-    #[test]
-    fn cross_pr_conflict_missing_cache_skipped() {
-        // Sibling PR exists but has no cached impact yet (race on
-        // near-simultaneous pushes). Should be SKIPPED — reporting it as a
-        // conflict creates a deadlock where N parallel PRs all see N-1
-        // uncached siblings and block themselves. Mergify's speculative
-        // trial catches any real conflict at test time.
-        let gh = MockGh::new(
-            vec![SiblingPr {
-                number: 101,
-                head_ref_oid: "abc".into(),
-            }],
-            HashMap::new(),
-        );
-        let conflicts =
-            detect_cross_pr_conflicts(&gh, "merge-queue", "main", 100, &["FnA".to_string()])
-                .unwrap();
-        assert!(conflicts.is_empty(), "uncached sibling should be skipped");
-    }
-
-    #[test]
-    fn cross_pr_conflict_excludes_self() {
-        // Sibling 101 has overlapping cached impact — should be reported.
-        // Self (100) must not even appear in the candidate list.
-        let mut cached = HashMap::new();
-        cached.insert(101, vec!["FnA".into(), "FnZ".into()]);
-        let gh = MockGh::new(
-            vec![
-                SiblingPr {
-                    number: 100,
-                    head_ref_oid: "self".into(),
-                },
-                SiblingPr {
-                    number: 101,
-                    head_ref_oid: "abc".into(),
-                },
-            ],
-            cached,
-        );
-        let conflicts =
-            detect_cross_pr_conflicts(&gh, "merge-queue", "main", 100, &["FnA".to_string()])
-                .unwrap();
-        // Only PR 101 should appear; self (100) filtered.
-        assert_eq!(conflicts.len(), 1);
-        assert_eq!(conflicts[0].pr, 101);
     }
 }

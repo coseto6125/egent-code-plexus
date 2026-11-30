@@ -26,17 +26,17 @@
       "symbol": "FnA",
       "filePath": "crates/ecp-cli/src/commands/impact.rs",
       "impact": [
-        { "name": "FnA", "kind": "Function", "depth": 0, "uid": "1111" },
-        { "name": "CallerC", "kind": "Function", "depth": 1, "uid": "2222" },
-        { "name": "CallerD", "kind": "Function", "depth": 2, "uid": "3333" }
+        { "name": "FnA", "kind": "Function", "filePath": "crates/ecp-cli/src/commands/impact.rs", "depth": 0, "uid": "1111" },
+        { "name": "CallerC", "kind": "Function", "filePath": "crates/ecp-cli/src/main.rs", "depth": 1, "uid": "2222" },
+        { "name": "CallerD", "kind": "Function", "filePath": "crates/ecp-cli/src/lib.rs", "depth": 2, "uid": "3333" }
       ]
     },
     {
       "symbol": "MethodB",
       "filePath": "crates/ecp-cli/src/commands/impact.rs",
       "impact": [
-        { "name": "MethodB", "kind": "Function", "depth": 0, "uid": "4444" },
-        { "name": "CallerE", "kind": "Function", "depth": 1, "uid": "5555" }
+        { "name": "MethodB", "kind": "Function", "filePath": "crates/ecp-cli/src/commands/impact.rs", "depth": 0, "uid": "4444" },
+        { "name": "CallerE", "kind": "Function", "filePath": "crates/ecp-cli/src/main.rs", "depth": 1, "uid": "5555" }
       ]
     }
   ],
