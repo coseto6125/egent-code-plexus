@@ -259,10 +259,7 @@ fn build_inspect_block(
                 return false;
             }
         }
-        if !include_tests && merged_node_is_test(merged, other) {
-            return false;
-        }
-        true
+        include_tests || !merged_node_is_test(merged, other)
     };
 
     let defaults = edge_defaults();
