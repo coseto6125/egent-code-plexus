@@ -966,7 +966,6 @@ version = "0.18.0"
 dependencies = [
  "aho-corasick",
  "anyhow",
- "cc",
  "chrono",
  "compact_str 0.10.0",
  "criterion",
@@ -975,7 +974,6 @@ dependencies = [
  "fixedbitset 0.5.9",
  "fs2",
  "hex",
- "ignore",
  "memmap2",
  "nix 0.31.3",
  "phf 0.14.0",
