@@ -12,12 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn ecp_bin() -> PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    if p.ends_with("deps") {
-        p.pop();
-    }
-    p.join("ecp")
+    // Cargo 1.100 moved test executables out of target/<profile>/deps,
+    // so a path derived from current_exe no longer reaches the binary.
+    env!("CARGO_BIN_EXE_ecp").into()
 }
 
 fn git(repo: &Path, args: &[&str]) {
