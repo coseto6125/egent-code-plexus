@@ -4,8 +4,8 @@
 > (`.github/workflows/auto-merge.yml`) merges PRs. The cross-PR gate no longer follows
 > this design: `ecp dev pr-analyze` writes a V2 cache comment (head SHA, changed and
 > reached symbols keyed by file path and name), and `ecp dev pr-gate`
-> (`crates/ecp-cli/src/commands/dev/pr_gate.rs`, run by `ecp-pr-analyze.yml` and
-> `ecp-pr-gate.yml`) posts `ecp/cross-pr-conflict` for every open PR. Read the module
+> (`crates/ecp-cli/src/commands/dev/pr_gate.rs`, run only by `ecp-pr-gate.yml`) posts
+> `ecp/cross-pr-conflict` for every open same-repository PR. Read the module
 > docs there for the current rules. This file records the original design only.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

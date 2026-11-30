@@ -665,7 +665,11 @@ pub fn decide<'a>(
             .filter(|older| older.has_label(queue_label));
         let mut conflicts: Vec<CrossPrConflict> = older_queued
             .filter_map(|older| {
-                let older_cache = caches.get(&older.number)?;
+                // A cache computed against the PR's previous base lists the
+                // changes against that base, not the one both PRs share now.
+                let older_cache = caches
+                    .get(&older.number)
+                    .filter(|cache| cache.base == older.base)?;
                 let symbols: BTreeSet<SymbolKey> = analysed
                     .iter()
                     .filter(|(pr, _)| pr.base == older.base)
@@ -1195,6 +1199,20 @@ mod tests {
         let open = [open_pr(100, SHA_A, false), open_pr(101, SHA_B, true)];
         let (verdicts, _) = decide(&open, &caches, "merge-queue");
         assert!(verdicts.iter().all(|v| v.state == CommitState::Success));
+    }
+
+    /// #100 moved from `release` to `main`; its cache still lists changes
+    /// against `release` and must not block #101 on `main`.
+    #[test]
+    fn test_decide_older_cache_for_previous_base_does_not_block() {
+        let shared = [key("a.rs", "f")];
+        let mut old_base = impact(SHA_A, &shared, &[]);
+        old_base.base = "release".into();
+        let caches = BTreeMap::from([(100, old_base), (101, impact(SHA_B, &shared, &[]))]);
+        let open = [open_pr(100, SHA_A, true), open_pr(101, SHA_B, true)];
+        let (verdicts, unanalysed) = decide(&open, &caches, "merge-queue");
+        assert_eq!(states(&verdicts), vec![(vec![101], CommitState::Success)]);
+        assert_eq!(numbers(&unanalysed), vec![100]);
     }
 
     #[test]

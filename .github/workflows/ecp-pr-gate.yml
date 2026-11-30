@@ -15,9 +15,11 @@ on:
   push:
     branches: [main]
   # A close without a merge removes a blocker too. The `merge-queue` label
-  # decides which older PRs block.
+  # decides which older PRs block. A base change keeps the head, so its
+  # old `success` would stand until the new analysis ends; `edited` lets
+  # the gate post `pending` at once (see the job's `if`).
   pull_request:
-    types: [closed, labeled, unlabeled]
+    types: [closed, labeled, unlabeled, edited]
   # Re-runs failed analyses and heals a status that a run computed from a
   # sibling list that changed while it ran.
   schedule:
@@ -33,7 +35,10 @@ jobs:
   gate:
     # A fork PR's `pull_request` run gets a read-only token and could post
     # nothing. `workflow_run` runs in this repo's context, forks included.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'edited' || github.event.changes.base != null))
     # One run at a time, and a newer run cancels an older one: a run that
     # read older caches must never post over a newer run's verdict. Set on
     # the job, so a skipped fork run cancels nothing.
