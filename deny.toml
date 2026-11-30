@@ -8,7 +8,11 @@ all-features = true
 [advisories]
 db-urls = ["https://github.com/RustSec/advisory-db"]
 yanked = "warn"
-ignore = []
+ignore = [
+  # chrono is unmaintained, with no fixed release. rmcp and schemars depend
+  # on it too, so ecp cannot drop it alone. Not a vulnerability.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no fixed release; also pulled in by rmcp and schemars" },
+]
 
 # ==================== Licenses ====================
 [licenses]
