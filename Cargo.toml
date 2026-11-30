@@ -25,13 +25,8 @@ edition = "2021"
 # tree-sitter 0.27 and ast-grep-core 0.51 declare rust-version 1.90; ecp-mcp's
 # `const` use of `TypeId::of` needs 1.91.
 rust-version = "1.91"
-authors = ["E-NoR"]
 license = "MIT"
-readme = "README.md"
 repository = "https://github.com/coseto6125/egent-code-plexus"
-homepage = "https://github.com/coseto6125/egent-code-plexus"
-keywords = ["git", "code-intelligence", "graph"]
-categories = ["development-tools"]
 
 # Internal crate deps. The version constraint must match [workspace.package].version;
 # `scripts/release/cut-release.sh` bumps all four sites together on each release so

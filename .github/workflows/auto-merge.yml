@@ -2,15 +2,15 @@ name: Auto-merge ready PRs
 # Enables GitHub native auto-merge on any non-draft PR. GitHub then waits
 # for:
 #   - All required status checks (defined in branch protection) to pass
-#   - `ecp/cross-pr-conflict` (from ecp-pr-analyze.yml) gates against
-#     siblings labeled `merge-queue` so non-overlapping PRs merge in
-#     parallel without waiting on each other
+#   - `ecp/cross-pr-conflict` (from ecp-pr-gate.yml) holds a PR back while
+#     an older PR labeled `merge-queue` touches the same symbols, so
+#     non-overlapping PRs merge in parallel without waiting on each other
 # …and merges automatically when both are satisfied.
 #
-# We add `merge-queue` label right after arming so the PR is in scope
-# for cross-pr-conflict scanning. Without it, ecp dev pr-analyze sees
-# zero siblings and reports "no conflict" — a false negative that
-# defeats the parallel-merge gate.
+# We add `merge-queue` label right after arming: only a PR with the label
+# can block newer PRs. Without it, `ecp dev pr-gate` never holds a newer
+# overlapping PR back — a false negative that defeats the gate. The label
+# change itself triggers ecp-pr-gate.yml.
 #
 # Per-area serialization (Mergify's queue_rules equivalent) is not enforced
 # at workflow level — GitHub's auto-merge engine processes PRs first-ready-
@@ -39,9 +39,8 @@ jobs:
           # produces from `--auto` inherits the actor of whoever armed
           # it. If that actor is GITHUB_TOKEN, the resulting push to
           # main is suppressed from triggering other workflows (anti-
-          # recursion rule), which silently breaks auto-update-pr-
-          # branches.yml. PAT-attributed pushes trigger workflows
-          # normally and keep the rebase queue alive.
+          # recursion rule). ecp-pr-gate.yml runs on that push to clear
+          # the cross-pr-conflict status of PRs the merged PR blocked.
           GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
@@ -49,8 +48,8 @@ jobs:
           set -euo pipefail
           if gh pr merge "$PR" --repo "$REPO" --squash --auto --delete-branch 2>&1; then
             echo "✓ auto-merge enabled for #$PR"
-            # Add `merge-queue` label so ecp dev pr-analyze includes this
-            # PR in its sibling scan. `--add-label` is idempotent (no-op
+            # Add `merge-queue` label so ecp dev pr-gate lets this PR
+            # block newer overlapping PRs. `--add-label` is idempotent (no-op
             # if already present), so re-firing the workflow is safe.
             gh pr edit "$PR" --repo "$REPO" --add-label merge-queue
           else

@@ -1,0 +1,88 @@
+name: ecp PR gate
+# Posts ecp/cross-pr-conflict for every open PR, computed by `ecp dev pr-gate`
+# from the impact cache comments that ecp-pr-analyze.yml writes. No PR code
+# is checked out or built and no index is needed: the job restores the ecp
+# binary that main's ecp-pr-analyze.yml run saved, so a run takes seconds.
+# This is the only place the gate runs (see the job's concurrency).
+on:
+  # A finished analysis wrote a new cache, or failed.
+  workflow_run:
+    workflows: [ecp PR analyze]
+    types: [completed]
+  # A merge removes a blocker from the open set. Merges are armed with
+  # AUTO_MERGE_PAT (auto-merge.yml), so their push triggers this workflow;
+  # a push made with GITHUB_TOKEN would not.
+  push:
+    branches: [main]
+  # A close without a merge removes a blocker too. The `merge-queue` label
+  # decides which older PRs block. A base change keeps the head, so its
+  # old `success` would stand until the new analysis ends; `edited` lets
+  # the gate post `pending` at once (see the job's `if`).
+  pull_request:
+    types: [closed, labeled, unlabeled, edited]
+  # Re-runs failed analyses and heals a status that a run computed from a
+  # sibling list that changed while it ran.
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  gate:
+    # A fork PR's `pull_request` run gets a read-only token and could post
+    # nothing. `workflow_run` runs in this repo's context, forks included.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'edited' || github.event.changes.base != null))
+    # One run at a time, and a newer run cancels an older one: a run that
+    # read older caches must never post over a newer run's verdict. Set on
+    # the job, so a skipped fork run cancels nothing.
+    concurrency:
+      group: ecp-pr-gate
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read        # fallback checkout
+      actions: write        # gh run rerun of a failed analysis
+      statuses: write       # post ecp/cross-pr-conflict
+      pull-requests: read   # gh pr list
+      issues: read          # read the cache comments
+    steps:
+      - name: Restore ecp binary
+        id: bin
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/release/ecp
+          key: ecp-bin-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ecp-bin-${{ runner.os }}-
+
+      # Fallback when no binary was saved yet or the cache was evicted. It
+      # builds the default branch, never a PR's code: this job holds write
+      # scopes.
+      - name: Check out default branch
+        if: steps.bin.outputs.cache-matched-key == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        if: steps.bin.outputs.cache-matched-key == ''
+        with:
+          toolchain: stable
+          components: ""
+          cache: false
+
+      - name: Build ecp (release)
+        if: steps.bin.outputs.cache-matched-key == ''
+        run: cargo build -p egent-code-plexus --bin ecp --release
+
+      - name: Gate open PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./target/release/ecp dev pr-gate --rerun

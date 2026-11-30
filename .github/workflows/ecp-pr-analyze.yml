@@ -1,12 +1,15 @@
 name: ecp PR analyze
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
-  # `push` to main only warms the caches below; it never analyses or posts a
-  # status. ecp/cross-pr-conflict is anchored to the PR HEAD commit and
-  # computed against merge-base. Nothing re-runs it when the base branch or a
-  # sibling PR moves: a `pending` status stays until the PR is pushed again
-  # or the job is re-run.
+    # `edited` only matters when the base changes (see the job's `if`): the
+    # cache records the base, so a retargeted PR needs a new analysis.
+    types: [opened, synchronize, reopened, edited]
+  # `push` to main only warms the caches below (and saves the ecp binary
+  # that ecp-pr-gate.yml runs); it never analyses a PR. A PR run writes the
+  # PR's impact cache comment and labels; its completion triggers
+  # ecp-pr-gate.yml, which posts ecp/cross-pr-conflict for every open PR.
+  # The gate also runs after each merge, close or label change and hourly,
+  # so a `pending` status clears once its blocker leaves the open set.
   #
   # Why the warm run exists: a cache saved by a pull_request run is scoped to
   # refs/pull/<n>/merge, which no other PR can restore. Without a save on
@@ -14,14 +17,6 @@ on:
   push:
     branches: [main]
 
-# Each PR's analysis runs independently; multiple PRs can run in parallel.
-# Re-runs on the same PR cancel in-flight (only the latest analysis matters).
-# A running main warm run is never cancelled: a cancelled run saves no cache,
-# so merges landing faster than one build would otherwise never warm anything.
-# A newer push still replaces a main run that is only pending, which is fine.
-concurrency:
-  group: ecp-pr-analyze-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -44,11 +39,25 @@ env:
 
 jobs:
   analyze:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    # Each PR's analysis runs independently; multiple PRs can run in
+    # parallel. Re-runs on the same PR cancel in-flight (only the latest
+    # analysis matters). Set on the job, after its `if`: a title or body
+    # edit skips the job and so cancels no analysis. A running main warm run
+    # is never cancelled: a cancelled run saves no cache, so merges landing
+    # faster than one build would otherwise never warm anything. A newer
+    # push still replaces a main run that is only pending, which is fine.
+    concurrency:
+      group: ecp-pr-analyze-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The token must not sit in .git/config while the PR's
+          # dependencies build. No later step pushes or fetches.
+          persist-credentials: false
           # No `ref:` override. The default for pull_request events is
           # refs/pull/N/merge — a synthetic merge commit GitHub computes
           # ("Merge <PR head> into <base tip>"), so ^1 is the base tip and
@@ -158,6 +167,16 @@ jobs:
       - name: Build ecp (release)
         run: cargo build -p egent-code-plexus --bin ecp --release
 
+      # ecp-pr-gate.yml restores this binary instead of building one: its
+      # gate needs no index, so a run takes seconds. Saved from main only,
+      # because a cache saved by a pull_request run is scoped to that PR.
+      - name: Save ecp binary for ecp-pr-gate.yml
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/release/ecp
+          key: ecp-bin-${{ runner.os }}-${{ github.sha }}
+
       - name: Index repo
         run: ./target/release/ecp admin index --repo .
 
@@ -181,13 +200,11 @@ jobs:
             > /tmp/analysis.json
           cat /tmp/analysis.json
 
-      - name: Apply labels + commit status
+      - name: Apply labels
         if: github.event_name == 'pull_request' && steps.analyze.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -209,14 +226,19 @@ jobs:
             gh pr edit "$PR" --add-label "$label"
           done
 
-          # 2) Push commit status
-          CONTEXT=$(jq -r '.suggested_status.context' /tmp/analysis.json)
-          STATE=$(jq -r '.suggested_status.state' /tmp/analysis.json)
-          DESC=$(jq -r '.suggested_status.description' /tmp/analysis.json)
-          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" \
-            -f context="$CONTEXT" -f state="$STATE" -f description="$DESC"
-
-      - name: Log analysis failure (non-blocking)
-        if: github.event_name == 'pull_request' && steps.analyze.outcome != 'success'
+      # A required status that is never posted leaves the PR blocked with no
+      # visible cause (PR #725). `!cancelled()` runs this step after a failed
+      # checkout, build or index too. ecp-pr-gate.yml re-runs the analysis,
+      # at most 3 attempts per commit. A fork PR's token is read-only, so
+      # the step skips forks rather than fail on the POST.
+      - name: Report analysis failure
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.analyze.outcome != 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
         run: |
-          echo "::warning::ecp pr-analyze failed — no ecp labels or cross-pr-conflict status for this run"
+          echo "::warning::ecp pr-analyze failed; posting an error status"
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f context="ecp/cross-pr-conflict" -f state="error" \
+            -f description="ecp pr-analyze failed; ecp-pr-gate re-runs it up to 3 times, or re-run this job"
