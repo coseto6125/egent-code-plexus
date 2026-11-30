@@ -524,8 +524,10 @@ impl<E: GhExec> Gh<E> {
         Ok(())
     }
 
-    /// The latest analysis run of `pr`'s head. Filtered by branch too, so a
-    /// fork PR at the same commit does not answer for a same-repo PR.
+    /// The latest analysis run of `pr`'s head that ran the analysis job.
+    /// Filtered by branch too, so a fork PR at the same commit does not
+    /// answer for a same-repo PR. A title or body edit starts a run whose
+    /// job is skipped; re-running it would analyse nothing.
     fn latest_analysis_run(&self, pr: &OpenPr) -> Result<Option<AnalysisRun>, EcpError> {
         let stdout = self.retried(&[
             "run",
@@ -539,13 +541,13 @@ impl<E: GhExec> Gh<E> {
             "--commit",
             &pr.head,
             "--limit",
-            "1",
+            "20",
             "--json",
             "databaseId,status,conclusion,attempt",
         ])?;
         let runs: Vec<AnalysisRun> = serde_json::from_slice(&stdout)
             .map_err(|e| EcpError::Serialization(format!("parse gh run list: {e}")))?;
-        Ok(runs.into_iter().next())
+        Ok(runs.into_iter().find(|run| run.conclusion != "skipped"))
     }
 
     fn rerun(&self, run_id: u64) -> Result<(), EcpError> {
@@ -610,65 +612,79 @@ fn describe(conflicts: &[CrossPrConflict]) -> (CommitState, String) {
     (CommitState::Pending, description)
 }
 
-/// Compute the status of every head commit whose PR has a cache for that
-/// head and base. Returns the verdicts and the same-repo PRs with no such
-/// cache (never analysed, analysis failed or still running, or the PR was
-/// retargeted to another base).
+/// Compute one verdict per head commit. A status belongs to a commit, so the
+/// same-repo PRs that share a head form one group and get one verdict. A
+/// group gets a verdict only when every member has a cache for its own head
+/// and base; otherwise its members without one are returned as unanalysed
+/// (never analysed, analysis failed or still running, or retargeted to
+/// another base). Fork PRs carry no cache and never block; their head shows
+/// whatever its same-repo group decides.
 ///
-/// A PR is blocked only by an older open PR into the same base that carries
-/// `queue_label` (auto-merge armed) and has a cache. An older PR's cache that
-/// predates its latest push still counts: it is the best available view
-/// until that PR's own analysis triggers the gate again. PRs that share one
-/// head commit share one status, so they never block each other, and the
-/// head is `pending` when any of them is blocked.
+/// Groups are ordered by their lowest PR number, and a group is blocked only
+/// by an earlier group's member into the same base that carries
+/// `queue_label` (auto-merge armed) and has a cache. The order is a total
+/// order over groups, so blocking can never form a cycle. An older PR's
+/// cache that predates its latest push still counts: it is the best
+/// available view until that PR's own analysis triggers the gate again.
 pub fn decide<'a>(
     open: &'a [OpenPr],
     caches: &BTreeMap<u32, PrImpact>,
     queue_label: &str,
 ) -> (Vec<Verdict>, Vec<&'a OpenPr>) {
-    let mut by_number: Vec<&OpenPr> = open.iter().collect();
-    by_number.sort_by_key(|pr| pr.number);
-    let mut by_head: BTreeMap<&str, Verdict> = BTreeMap::new();
+    let mut by_head: BTreeMap<&str, Vec<&OpenPr>> = BTreeMap::new();
+    for pr in open.iter().filter(|pr| !pr.cross_repo) {
+        by_head.entry(pr.head.as_str()).or_default().push(pr);
+    }
+    let mut groups: Vec<Vec<&OpenPr>> = by_head.into_values().collect();
+    for group in &mut groups {
+        group.sort_by_key(|pr| pr.number);
+    }
+    groups.sort_by_key(|group| group[0].number);
+
+    let fresh = |pr: &OpenPr| {
+        caches
+            .get(&pr.number)
+            .filter(|c| c.head == pr.head && c.base == pr.base)
+    };
+    let mut verdicts = Vec::new();
     let mut unanalysed = Vec::new();
-    for (i, pr) in by_number.iter().enumerate() {
-        let fresh = |c: &&PrImpact| c.head == pr.head && c.base == pr.base;
-        let Some(own) = caches.get(&pr.number).filter(fresh) else {
-            if !pr.cross_repo {
-                unanalysed.push(*pr);
-            }
+    for (i, group) in groups.iter().enumerate() {
+        let analysed: Option<Vec<(&OpenPr, &PrImpact)>> = group
+            .iter()
+            .map(|pr| fresh(pr).map(|cache| (*pr, cache)))
+            .collect();
+        let Some(analysed) = analysed else {
+            unanalysed.extend(group.iter().copied().filter(|pr| fresh(pr).is_none()));
             continue;
         };
-        let conflicts = by_number[..i]
+        let older_queued = groups[..i]
             .iter()
-            .filter(|older| {
-                older.base == pr.base && older.head != pr.head && older.has_label(queue_label)
-            })
+            .flatten()
+            .filter(|older| older.has_label(queue_label));
+        let mut conflicts: Vec<CrossPrConflict> = older_queued
             .filter_map(|older| {
-                let symbols = overlap(own, caches.get(&older.number)?);
-                (!symbols.is_empty()).then_some(CrossPrConflict {
+                let older_cache = caches.get(&older.number)?;
+                let symbols: BTreeSet<SymbolKey> = analysed
+                    .iter()
+                    .filter(|(pr, _)| pr.base == older.base)
+                    .flat_map(|(_, cache)| overlap(cache, older_cache))
+                    .collect();
+                (!symbols.is_empty()).then(|| CrossPrConflict {
                     pr: older.number,
-                    overlap_symbols: symbols,
+                    overlap_symbols: symbols.into_iter().collect(),
                 })
-            });
-        let verdict = by_head.entry(pr.head.as_str()).or_insert_with(|| Verdict {
-            prs: Vec::new(),
-            head: pr.head.clone(),
-            state: CommitState::Success,
-            description: String::new(),
-            conflicts: Vec::new(),
+            })
+            .collect();
+        conflicts.sort_by_key(|c| c.pr);
+        let (state, description) = describe(&conflicts);
+        verdicts.push(Verdict {
+            prs: group.iter().map(|pr| pr.number).collect(),
+            head: group[0].head.clone(),
+            state,
+            description,
+            conflicts,
         });
-        verdict.prs.push(pr.number);
-        verdict.conflicts.extend(conflicts);
     }
-    let verdicts = by_head
-        .into_values()
-        .map(|mut verdict| {
-            verdict.conflicts.sort_by_key(|c| c.pr);
-            verdict.conflicts.dedup_by_key(|c| c.pr);
-            (verdict.state, verdict.description) = describe(&verdict.conflicts);
-            verdict
-        })
-        .collect();
     (verdicts, unanalysed)
 }
 
@@ -1252,6 +1268,47 @@ mod tests {
         assert_eq!(blocked.description, "Conflicts with #100");
     }
 
+    /// Heads A, B, A for #100, #101, #102, all touching one symbol. Grouped
+    /// by head, A (lowest number #100) goes first and B waits for it. A
+    /// per-PR order would block A through #102 behind B, and B behind A.
+    #[test]
+    fn test_decide_shared_head_groups_never_deadlock() {
+        let shared = [key("a.rs", "f")];
+        let caches = BTreeMap::from([
+            (100, impact(SHA_A, &shared, &[])),
+            (101, impact(SHA_B, &shared, &[])),
+            (102, impact(SHA_A, &shared, &[])),
+        ]);
+        let open = [
+            open_pr(100, SHA_A, true),
+            open_pr(101, SHA_B, true),
+            open_pr(102, SHA_A, true),
+        ];
+        let (verdicts, _) = decide(&open, &caches, "merge-queue");
+        assert_eq!(
+            states(&verdicts),
+            vec![
+                (vec![100, 102], CommitState::Success),
+                (vec![101], CommitState::Pending)
+            ]
+        );
+        assert_eq!(verdicts[1].description, "Conflicts with #100, #102");
+    }
+
+    /// One PR at the head has no cache for it (here: retargeted to another
+    /// base): the head gets no verdict, so no `success` covers that PR's
+    /// unanalysed diff.
+    #[test]
+    fn test_decide_shared_head_with_unanalysed_member_gets_no_verdict() {
+        let caches = BTreeMap::from([(100, impact(SHA_A, &[key("a.rs", "f")], &[]))]);
+        let mut retargeted = open_pr(101, SHA_A, true);
+        retargeted.base = "release".into();
+        let open = [open_pr(100, SHA_A, true), retargeted];
+        let (verdicts, unanalysed) = decide(&open, &caches, "merge-queue");
+        assert!(verdicts.is_empty(), "{verdicts:?}");
+        assert_eq!(numbers(&unanalysed), vec![101]);
+    }
+
     #[test]
     fn test_decide_fork_without_cache_is_not_unanalysed() {
         let mut fork = open_pr(100, SHA_A, true);
@@ -1545,8 +1602,13 @@ mod tests {
                 ["run", "list", ..] => {
                     assert_eq!(flag(args, "--commit"), Some(SHA_C), "{args:?}");
                     assert_eq!(flag(args, "--branch"), Some("branch-102"), "{args:?}");
-                    json(serde_json::json!([{ "databaseId": 9, "status": "completed",
-                        "conclusion": "failure", "attempt": repo.run_attempt }]))
+                    // Newest first: a title edit's run, whose job was skipped.
+                    json(serde_json::json!([
+                        { "databaseId": 10, "status": "completed", "conclusion": "skipped",
+                          "attempt": 1 },
+                        { "databaseId": 9, "status": "completed", "conclusion": "failure",
+                          "attempt": repo.run_attempt }
+                    ]))
                 }
                 ["run", "rerun", "9"] if repo.rerun_fails => Err(flake()),
                 ["run", "rerun", "9"] => Ok(Vec::new()),
