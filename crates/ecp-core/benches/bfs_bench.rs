@@ -60,8 +60,7 @@ fn bfs_hashset(graph: &MockGraph, start_idx: u32, max_depth: usize) -> usize {
 
         let s = graph.out_offsets[idx as usize];
         let e = graph.out_offsets[idx as usize + 1];
-        for i in s..e {
-            let next = graph.out_edges[i];
+        for &next in &graph.out_edges[s..e] {
             if visited.insert(next) {
                 queue.push_back((next, depth + 1));
             }
