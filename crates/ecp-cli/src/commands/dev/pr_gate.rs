@@ -541,7 +541,7 @@ impl<E: GhExec> Gh<E> {
             "--commit",
             &pr.head,
             "--limit",
-            "20",
+            "100",
             "--json",
             "databaseId,status,conclusion,attempt",
         ])?;
@@ -717,6 +717,7 @@ fn rerun_decision(run: Option<&AnalysisRun>) -> RerunDecision {
 
 const ATTEMPTS_SPENT_DESCRIPTION: &str =
     "ecp pr-analyze failed 3 times for this commit; push or rebase to retry";
+const AWAITING_DESCRIPTION: &str = "Awaiting ecp pr-analyze of this commit";
 
 // ── command ──────────────────────────────────────────────────────────────────
 
@@ -728,8 +729,8 @@ pub struct PrGateArgs {
     pub queue_label: String,
 
     /// Re-run the analysis of each same-repo PR that has no cache for its
-    /// head commit, at most 3 attempts per commit; then post `error` on that
-    /// commit. Needs `actions: write`.
+    /// head commit, at most 3 attempts per commit; then post `error` instead
+    /// of `pending` on that commit. Needs `actions: write`.
     #[arg(long)]
     pub rerun: bool,
 
@@ -830,12 +831,22 @@ pub fn gate<E: GhExec>(gh: &Gh<E>, args: &PrGateArgs) -> Result<GateReport, EcpE
         }
     }
 
+    // An unanalysed head may still carry a `success` from an earlier
+    // verdict (e.g. its PR was retargeted); `pending` withdraws it until the
+    // analysis lands, and `error` once the attempts are spent.
     for pr in unanalysed {
         let action = if args.rerun {
             rerun_unanalysed(gh, pr, args.dry_run, &mut report)
         } else {
             RerunDecision::NotRequested
         };
+        let (state, description) = match action {
+            RerunDecision::AttemptsSpent => (CommitState::Error, ATTEMPTS_SPENT_DESCRIPTION),
+            _ => (CommitState::Pending, AWAITING_DESCRIPTION),
+        };
+        if let Err(e) = post_if_changed(gh, &pr.head, state, description, args.dry_run) {
+            report.failures.push(format!("#{}: {e}", pr.number));
+        }
         report.unanalysed.push(UnanalysedPr {
             pr: pr.number,
             action,
@@ -844,8 +855,8 @@ pub fn gate<E: GhExec>(gh: &Gh<E>, args: &PrGateArgs) -> Result<GateReport, EcpE
     Ok(report)
 }
 
-/// Re-run the analysis of `pr`, or post `error` on its head once the
-/// attempts are spent. Failures land in `report`.
+/// Re-run the analysis of `pr` unless its attempts are spent or its run is
+/// not re-runnable. Failures land in `report`.
 fn rerun_unanalysed<E: GhExec>(
     gh: &Gh<E>,
     pr: &OpenPr,
@@ -860,37 +871,23 @@ fn rerun_unanalysed<E: GhExec>(
         }
     };
     let decision = rerun_decision(run.as_ref());
-    match (decision, run) {
-        (RerunDecision::Rerun, Some(run)) => {
-            // Re-running the old head's run would cancel the new head's
-            // analysis: both share the PR's concurrency group.
-            match gh.head_of(pr.number) {
-                Ok(head) if head == pr.head => {}
-                Ok(_) => return RerunDecision::HeadMoved,
-                Err(e) => {
-                    report.warnings.push(format!("#{}: {e}", pr.number));
-                    return decision;
-                }
-            }
-            if !dry_run {
-                if let Err(e) = gh.rerun(run.id) {
-                    report.warnings.push(format!("#{}: {e}", pr.number));
-                }
-            }
+    let (RerunDecision::Rerun, Some(run)) = (decision, run) else {
+        return decision;
+    };
+    // Re-running the old head's run would cancel the new head's analysis:
+    // both share the PR's concurrency group.
+    match gh.head_of(pr.number) {
+        Ok(head) if head == pr.head => {}
+        Ok(_) => return RerunDecision::HeadMoved,
+        Err(e) => {
+            report.warnings.push(format!("#{}: {e}", pr.number));
+            return decision;
         }
-        (RerunDecision::AttemptsSpent, _) => {
-            let posted = post_if_changed(
-                gh,
-                &pr.head,
-                CommitState::Error,
-                ATTEMPTS_SPENT_DESCRIPTION,
-                dry_run,
-            );
-            if let Err(e) = posted {
-                report.failures.push(format!("#{}: {e}", pr.number));
-            }
+    }
+    if !dry_run {
+        if let Err(e) = gh.rerun(run.id) {
+            report.warnings.push(format!("#{}: {e}", pr.number));
         }
-        _ => {}
     }
     decision
 }
@@ -1646,6 +1643,7 @@ mod tests {
             vec![
                 (status_url(SHA_A), "state=success".to_string()),
                 (status_url(SHA_B), "state=pending".to_string()),
+                (status_url(SHA_C), "state=pending".to_string()),
             ]
         );
         assert_eq!(
@@ -1678,15 +1676,15 @@ mod tests {
     fn test_gate_matching_status_is_not_reposted() {
         let mut repo = three_prs();
         repo.status = |sha| {
-            Ok(Some(if sha == SHA_A {
-                ("success", "No semantic conflict with older queued PRs")
-            } else {
-                ("pending", "Conflicts with #100")
+            Ok(Some(match sha {
+                SHA_A => ("success", "No semantic conflict with older queued PRs"),
+                SHA_B => ("pending", "Conflicts with #100"),
+                _ => ("pending", AWAITING_DESCRIPTION),
             }))
         };
         let gh = scripted(repo);
         let report = gate(&gh, &args(false, false)).unwrap();
-        assert!(posts(&gh).is_empty());
+        assert!(posts(&gh).is_empty(), "{:?}", posts(&gh));
         assert_eq!(report.unchanged, vec![SHA_A.to_string(), SHA_B.to_string()]);
     }
 
@@ -1698,8 +1696,22 @@ mod tests {
         repo.status = |_| Err(flake());
         let gh = scripted(repo);
         let report = gate(&gh, &args(false, false)).unwrap();
-        assert_eq!(posts(&gh).len(), 2);
+        assert_eq!(posts(&gh).len(), 3);
         assert!(report.failures.is_empty());
+    }
+
+    /// An unanalysed head that still shows an earlier `success` (its PR was
+    /// retargeted, or the analysis is running) gets `pending` until the
+    /// analysis lands.
+    #[test]
+    fn test_gate_unanalysed_head_success_is_withdrawn() {
+        let mut repo = three_prs();
+        repo.status = |sha| {
+            Ok((sha == SHA_C).then_some(("success", "No semantic conflict with older queued PRs")))
+        };
+        let gh = scripted(repo);
+        gate(&gh, &args(false, false)).unwrap();
+        assert!(posts(&gh).contains(&(status_url(SHA_C), "state=pending".to_string())));
     }
 
     #[test]
@@ -1722,6 +1734,7 @@ mod tests {
         assert_eq!(report.unanalysed[0].action, RerunDecision::AttemptsSpent);
         assert!(!reran(&gh));
         assert!(posts(&gh).contains(&(status_url(SHA_C), "state=error".to_string())));
+        assert!(!posts(&gh).contains(&(status_url(SHA_C), "state=pending".to_string())));
     }
 
     /// Re-running the old head's run would cancel the new head's analysis.
