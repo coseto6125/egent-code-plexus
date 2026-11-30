@@ -527,7 +527,9 @@ impl<E: GhExec> Gh<E> {
     /// The latest analysis run of `pr`'s head that ran the analysis job.
     /// Filtered by branch too, so a fork PR at the same commit does not
     /// answer for a same-repo PR. A title or body edit starts a run whose
-    /// job is skipped; re-running it would analyse nothing.
+    /// job is skipped; re-running it would analyse nothing. More than 100
+    /// such edits on one head hide the analysis run, and the PR then waits
+    /// for its next push.
     fn latest_analysis_run(&self, pr: &OpenPr) -> Result<Option<AnalysisRun>, EcpError> {
         let stdout = self.retried(&[
             "run",
@@ -833,24 +835,31 @@ pub fn gate<E: GhExec>(gh: &Gh<E>, args: &PrGateArgs) -> Result<GateReport, EcpE
 
     // An unanalysed head may still carry a `success` from an earlier
     // verdict (e.g. its PR was retargeted); `pending` withdraws it until the
-    // analysis lands, and `error` once the attempts are spent.
+    // analysis lands. One status per head: `error` when any PR at that head
+    // has spent its attempts, so a sibling's `pending` cannot hide it.
+    let mut spent_by_head: BTreeMap<&str, bool> = BTreeMap::new();
     for pr in unanalysed {
         let action = if args.rerun {
             rerun_unanalysed(gh, pr, args.dry_run, &mut report)
         } else {
             RerunDecision::NotRequested
         };
-        let (state, description) = match action {
-            RerunDecision::AttemptsSpent => (CommitState::Error, ATTEMPTS_SPENT_DESCRIPTION),
-            _ => (CommitState::Pending, AWAITING_DESCRIPTION),
-        };
-        if let Err(e) = post_if_changed(gh, &pr.head, state, description, args.dry_run) {
-            report.failures.push(format!("#{}: {e}", pr.number));
-        }
+        *spent_by_head.entry(pr.head.as_str()).or_default() |=
+            action == RerunDecision::AttemptsSpent;
         report.unanalysed.push(UnanalysedPr {
             pr: pr.number,
             action,
         });
+    }
+    for (head, spent) in spent_by_head {
+        let (state, description) = if spent {
+            (CommitState::Error, ATTEMPTS_SPENT_DESCRIPTION)
+        } else {
+            (CommitState::Pending, AWAITING_DESCRIPTION)
+        };
+        if let Err(e) = post_if_changed(gh, head, state, description, args.dry_run) {
+            report.failures.push(format!("{head}: {e}"));
+        }
     }
     Ok(report)
 }
@@ -1598,7 +1607,11 @@ mod tests {
                 ["api", "-X", "POST", ..] => Ok(Vec::new()),
                 ["run", "list", ..] => {
                     assert_eq!(flag(args, "--commit"), Some(SHA_C), "{args:?}");
-                    assert_eq!(flag(args, "--branch"), Some("branch-102"), "{args:?}");
+                    let branch = flag(args, "--branch");
+                    assert!(
+                        matches!(branch, Some("branch-102" | "branch-103")),
+                        "{args:?}"
+                    );
                     // Newest first: a title edit's run, whose job was skipped.
                     json(serde_json::json!([
                         { "databaseId": 10, "status": "completed", "conclusion": "skipped",
@@ -1735,6 +1748,22 @@ mod tests {
         assert!(!reran(&gh));
         assert!(posts(&gh).contains(&(status_url(SHA_C), "state=error".to_string())));
         assert!(!posts(&gh).contains(&(status_url(SHA_C), "state=pending".to_string())));
+    }
+
+    /// #102 has spent its attempts and #103 shares its head: the head gets
+    /// one `error`, never a `pending` that hides it.
+    #[test]
+    fn test_gate_shared_unanalysed_head_spent_posts_only_error() {
+        let mut repo = three_prs();
+        repo.open.push((103, SHA_C));
+        repo.run_attempt = 3;
+        let gh = scripted(repo);
+        gate(&gh, &args(true, false)).unwrap();
+        let on_c: Vec<_> = posts(&gh)
+            .into_iter()
+            .filter(|(url, _)| *url == status_url(SHA_C))
+            .collect();
+        assert_eq!(on_c, vec![(status_url(SHA_C), "state=error".to_string())]);
     }
 
     /// Re-running the old head's run would cancel the new head's analysis.
