@@ -1107,7 +1107,7 @@ mod tests {
     /// treats it as a settled orphan rather than a live writer's temp.
     pub(super) fn backdate(path: &Path, secs: u64) {
         let when = SystemTime::now() - Duration::from_secs(secs);
-        let _ = filetime::set_file_mtime(path, filetime::FileTime::from_system_time(when));
+        let _ = std::fs::set_times(path, std::fs::FileTimes::new().set_modified(when));
     }
 
     #[test]
@@ -1345,8 +1345,8 @@ mod sha_lock_sweep_tests {
         let dir = commits.join(name);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("graph.bin"), b"g").unwrap();
-        let old = filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(60));
-        filetime::set_file_mtime(&dir, old).unwrap();
+        let old = SystemTime::now() - Duration::from_secs(60);
+        std::fs::set_times(&dir, std::fs::FileTimes::new().set_modified(old)).unwrap();
         dir
     }
 
@@ -1582,11 +1582,13 @@ mod sha_lock_sweep_tests {
             .join(format!("commit__{SHA}.building"));
         fs::create_dir_all(&legacy).unwrap();
         fs::write(legacy.join("graph.bin"), b"half").unwrap();
-        let idle = filetime::FileTime::from_system_time(
-            SystemTime::now() - Duration::from_secs(IDLE_GRACE_SECS + 86_400),
-        );
-        filetime::set_file_mtime(legacy.join("graph.bin"), idle).unwrap();
-        filetime::set_file_mtime(&legacy, idle).unwrap();
+        let idle = SystemTime::now() - Duration::from_secs(IDLE_GRACE_SECS + 86_400);
+        std::fs::set_times(
+            legacy.join("graph.bin"),
+            std::fs::FileTimes::new().set_modified(idle),
+        )
+        .unwrap();
+        std::fs::set_times(&legacy, std::fs::FileTimes::new().set_modified(idle)).unwrap();
         assert_eq!(
             sweep_stale_generations(tmp.path(), false).unwrap().removed,
             1
@@ -1613,11 +1615,13 @@ mod sha_lock_sweep_tests {
         built.built_at = (chrono::Utc::now() - chrono::Duration::days(30)).to_rfc3339();
         CommitBuildMeta::write_atomic(&dir.join("meta.json"), &built).unwrap();
         fs::write(dir.join("graph.bin"), b"g").unwrap();
-        let then = filetime::FileTime::from_system_time(
-            SystemTime::now() - Duration::from_secs(30 * 86_400),
-        );
-        filetime::set_file_atime(dir.join("graph.bin"), then).unwrap();
-        filetime::set_file_mtime(&dir, then).unwrap();
+        let then = SystemTime::now() - Duration::from_secs(30 * 86_400);
+        std::fs::set_times(
+            dir.join("graph.bin"),
+            std::fs::FileTimes::new().set_accessed(then),
+        )
+        .unwrap();
+        std::fs::set_times(&dir, std::fs::FileTimes::new().set_modified(then)).unwrap();
         let repo_meta = ecp_core::registry::RepoMeta {
             version: 1,
             common_dir: wt.join(".git").to_string_lossy().into(),
@@ -1641,7 +1645,11 @@ mod sha_lock_sweep_tests {
         let read = |commits: &Path| {
             reads.set(reads.get() + 1);
             if reads.get() == 2 {
-                filetime::set_file_mtime(&dir, filetime::FileTime::now()).unwrap();
+                std::fs::set_times(
+                    &dir,
+                    std::fs::FileTimes::new().set_modified(std::time::SystemTime::now()),
+                )
+                .unwrap();
             }
             CommitDirListing::read(commits)
         };
@@ -1946,9 +1954,14 @@ mod sha_lock_sweep_tests {
             .unwrap();
         assert!(made.success(), "setup: mkfifo");
         // Path-based: `set_file_mtime` opens the file, and a FIFO open blocks.
-        let when =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(60));
-        filetime::set_symlink_file_times(&fifo, when, when).unwrap();
+        let when = SystemTime::now() - Duration::from_secs(60);
+        std::fs::set_times_nofollow(
+            &fifo,
+            std::fs::FileTimes::new()
+                .set_accessed(when)
+                .set_modified(when),
+        )
+        .unwrap();
 
         let stats = sweep_sessions(tmp.path(), false).unwrap();
         assert!(fifo.symlink_metadata().is_err(), "the FIFO stays");

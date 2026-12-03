@@ -224,9 +224,13 @@ fn test_ensure_index_head_sha_sidecar_lost_graph_at_head_reports_prior_edits_sta
             fs::write(head_sha_sidecar_path(&graph_path), content).unwrap();
         }
         // Both edits predate the graph: the mtime walk reports nothing.
-        let past = filetime::FileTime::from_unix_time(1_000_000_000, 0);
+        let past = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
         for file in ["untracked.rs", "src.rs"] {
-            filetime::set_file_mtime(wt.path().join(file), past).unwrap();
+            std::fs::set_times(
+                wt.path().join(file),
+                std::fs::FileTimes::new().set_modified(past),
+            )
+            .unwrap();
         }
         match ensure_index(&graph_path, wt.path()).unwrap() {
             EnsureResult::Stale {
@@ -284,8 +288,12 @@ fn test_ensure_index_head_sha_sidecar_other_sha_graph_at_head_reports_untracked_
     let graph_path = dir.join("graph.bin");
     write_valid_empty_graph(&graph_path);
     write_head_sha_sidecar_with_sha(&graph_path, &"0".repeat(40));
-    let past = filetime::FileTime::from_unix_time(1_000_000_000, 0);
-    filetime::set_file_mtime(wt.path().join("untracked.rs"), past).unwrap();
+    let past = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    std::fs::set_times(
+        wt.path().join("untracked.rs"),
+        std::fs::FileTimes::new().set_modified(past),
+    )
+    .unwrap();
     match ensure_index(&graph_path, wt.path()).unwrap() {
         EnsureResult::Stale {
             dirty_files: Some(set),

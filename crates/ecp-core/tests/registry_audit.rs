@@ -97,9 +97,9 @@ fn cleanup_old_keeps_recent_rotated() {
     let recent_rotated = tmp.path().join("audit.log.1");
     std::fs::write(&recent_rotated, "recent data").unwrap();
     let recent_time = SystemTime::now() - Duration::from_secs(80 * 24 * 3600);
-    filetime::set_file_mtime(
+    std::fs::set_times(
         &recent_rotated,
-        filetime::FileTime::from_system_time(recent_time),
+        std::fs::FileTimes::new().set_modified(recent_time),
     )
     .unwrap();
 
@@ -122,7 +122,11 @@ fn deletes_rotated_older_than_90_days() {
     let old_rotated = tmp.path().join("audit.log.1");
     std::fs::write(&old_rotated, "old data").unwrap();
     let old_time = SystemTime::now() - Duration::from_secs(100 * 24 * 3600);
-    filetime::set_file_mtime(&old_rotated, filetime::FileTime::from_system_time(old_time)).unwrap();
+    std::fs::set_times(
+        &old_rotated,
+        std::fs::FileTimes::new().set_modified(old_time),
+    )
+    .unwrap();
 
     let log = AuditLog::open(&log_path).unwrap();
     log.cleanup_old(Duration::from_secs(90 * 24 * 3600))

@@ -129,7 +129,12 @@ fn make_named_commit_dir(commits: &std::path::Path, dir_name: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("graph.bin"), vec![0u8; 16]).unwrap();
     // Backdate so the impl's fresh-guard (<10s) doesn't skip it.
-    filetime::set_file_mtime(&dir, filetime::FileTime::from_unix_time(1_000_000_000, 0)).unwrap();
+    std::fs::set_times(
+        &dir,
+        std::fs::FileTimes::new()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -228,11 +233,13 @@ fn test_sweep_stale_generations_idle_legacy_leftover_converges_and_kept() {
     let leftover = commits.join(format!("branch_main__{sha}.building"));
     std::fs::create_dir_all(&leftover).unwrap();
     std::fs::write(leftover.join("graph.bin"), b"half").unwrap();
-    let idle = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 86_400),
-    );
-    filetime::set_file_mtime(leftover.join("graph.bin"), idle).unwrap();
-    filetime::set_file_mtime(&leftover, idle).unwrap();
+    let idle = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 86_400);
+    std::fs::set_times(
+        leftover.join("graph.bin"),
+        std::fs::FileTimes::new().set_modified(idle),
+    )
+    .unwrap();
+    std::fs::set_times(&leftover, std::fs::FileTimes::new().set_modified(idle)).unwrap();
 
     let stats = ecp_cli::admin::gc::sweep_stale_generations(tmp.path(), false).unwrap();
     let staging = ecp_cli::admin::gc::sweep_abandoned_staging(tmp.path(), false).unwrap();
@@ -255,9 +262,17 @@ fn test_sweep_stale_generations_bare_tie_keeps_scan_choice() {
     let newer = format!("branch_b__{sha}");
     make_named_commit_dir(&commits, &older);
     make_named_commit_dir(&commits, &newer);
-    let at = |secs| filetime::FileTime::from_unix_time(secs, 0);
-    filetime::set_file_mtime(commits.join(&older).join("graph.bin"), at(1_000_000_000)).unwrap();
-    filetime::set_file_mtime(commits.join(&newer).join("graph.bin"), at(1_000_000_500)).unwrap();
+    let at = |secs: u64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+    std::fs::set_times(
+        commits.join(&older).join("graph.bin"),
+        std::fs::FileTimes::new().set_modified(at(1_000_000_000)),
+    )
+    .unwrap();
+    std::fs::set_times(
+        commits.join(&newer).join("graph.bin"),
+        std::fs::FileTimes::new().set_modified(at(1_000_000_500)),
+    )
+    .unwrap();
     let mut sha_bytes = [0u8; 20];
     hex::decode_to_slice(&sha, &mut sha_bytes).unwrap();
     let chosen = ecp_cli::commit_lookup::CommitIndex::scan(&commits)
@@ -284,9 +299,17 @@ fn sweep_stale_generations_skips_fresh() {
     make_named_commit_dir(&commits, &g1);
     make_named_commit_dir(&commits, &g2);
     // make_named_commit_dir backdates mtime; override back to NOW so they're fresh.
-    let now = filetime::FileTime::now();
-    filetime::set_file_mtime(commits.join(&g1), now).unwrap();
-    filetime::set_file_mtime(commits.join(&g2), now).unwrap();
+    let now = std::time::SystemTime::now();
+    std::fs::set_times(
+        commits.join(&g1),
+        std::fs::FileTimes::new().set_modified(now),
+    )
+    .unwrap();
+    std::fs::set_times(
+        commits.join(&g2),
+        std::fs::FileTimes::new().set_modified(now),
+    )
+    .unwrap();
 
     let stats = ecp_cli::admin::gc::sweep_stale_generations(tmp.path(), false).unwrap();
     assert_eq!(stats.removed, 0, "freshly-written dirs (<10s) are skipped");
@@ -386,7 +409,7 @@ fn parse_cache_dir(repo_root: &std::path::Path, name: &str, idle_days: u64) -> s
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("0000000000000000.rkyv"), b"x").unwrap();
     let then = std::time::SystemTime::now() - std::time::Duration::from_secs(idle_days * 86_400);
-    filetime::set_file_mtime(&dir, filetime::FileTime::from_system_time(then)).unwrap();
+    std::fs::set_times(&dir, std::fs::FileTimes::new().set_modified(then)).unwrap();
     dir
 }
 
@@ -694,7 +717,7 @@ fn test_sweep_unreachable_commits_building_dir_kept() {
         let building = commits.join(name);
         std::fs::rename(&graph, &building).unwrap();
         let then = std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86_400);
-        filetime::set_file_mtime(&building, filetime::FileTime::from_system_time(then)).unwrap();
+        std::fs::set_times(&building, std::fs::FileTimes::new().set_modified(then)).unwrap();
         kept.push(building);
     }
     assert_eq!(fx.sweep().removed, 0);
@@ -786,7 +809,7 @@ fn stamp_by(home: &std::path::Path, hours_ago: u64, fingerprint: &str) {
     let path = home.join(".gc-last");
     std::fs::write(&path, fingerprint).unwrap();
     let then = std::time::SystemTime::now() - std::time::Duration::from_secs(hours_ago * 3600);
-    filetime::set_file_mtime(&path, filetime::FileTime::from_system_time(then)).unwrap();
+    std::fs::set_times(&path, std::fs::FileTimes::new().set_modified(then)).unwrap();
 }
 
 /// The sweeps judge on a 7-day grace, so a repeat within hours finds
@@ -974,9 +997,9 @@ fn test_sweep_stale_parse_caches_recently_opened_old_dir_kept() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = parse_cache_dir(tmp.path(), "cafef00d", 30);
     std::fs::write(dir.join(ecp_cli::parse_cache::LAST_USED_STAMP), b"").unwrap();
-    filetime::set_file_mtime(
+    std::fs::set_times(
         &dir,
-        filetime::FileTime::from_system_time(
+        std::fs::FileTimes::new().set_modified(
             std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 86_400),
         ),
     )
@@ -1143,9 +1166,12 @@ fn format_commit_dir(
 /// Sets the commit dir's mtime and its `graph.bin`'s atime to `then`: a
 /// fresh write leaves the atime at now, which reads as a query's use.
 fn age_commit_dir(dir: &std::path::Path, then: std::time::SystemTime) {
-    let then = filetime::FileTime::from_system_time(then);
-    filetime::set_file_atime(dir.join("graph.bin"), then).unwrap();
-    filetime::set_file_mtime(dir, then).unwrap();
+    std::fs::set_times(
+        dir.join("graph.bin"),
+        std::fs::FileTimes::new().set_accessed(then),
+    )
+    .unwrap();
+    std::fs::set_times(dir, std::fs::FileTimes::new().set_modified(then)).unwrap();
 }
 
 fn current_format_graph() -> Vec<u8> {
@@ -1259,7 +1285,7 @@ fn test_admin_gc_idle_v12_commit_removed() {
 
 fn backdate_secs(path: &std::path::Path, secs: u64) {
     let then = std::time::SystemTime::now() - std::time::Duration::from_secs(secs);
-    filetime::set_file_mtime(path, filetime::FileTime::from_system_time(then)).unwrap();
+    std::fs::set_times(path, std::fs::FileTimes::new().set_modified(then)).unwrap();
 }
 
 /// `sessions/<sid>/` with `manifest` as `l1/dirty_events.json` (written as is
@@ -1630,7 +1656,11 @@ fn test_sweep_old_format_commits_recently_read_graph_kept() {
         Some(12),
         30,
     );
-    filetime::set_file_atime(read.join("graph.bin"), filetime::FileTime::now()).unwrap();
+    std::fs::set_times(
+        read.join("graph.bin"),
+        std::fs::FileTimes::new().set_accessed(std::time::SystemTime::now()),
+    )
+    .unwrap();
     let stats = ecp_cli::admin::gc::sweep_old_format_commits(tmp.path(), false).unwrap();
     assert_eq!(stats.removed, 0);
     assert!(read.exists(), "a graph read today was deleted as idle");
@@ -1640,7 +1670,11 @@ fn test_sweep_old_format_commits_recently_read_graph_kept() {
 fn test_sweep_unreachable_commits_recently_read_graph_kept() {
     let fx = CommitFixture::new();
     let read = fx.graph(&"a".repeat(40), 30);
-    filetime::set_file_atime(read.join("graph.bin"), filetime::FileTime::now()).unwrap();
+    std::fs::set_times(
+        read.join("graph.bin"),
+        std::fs::FileTimes::new().set_accessed(std::time::SystemTime::now()),
+    )
+    .unwrap();
     assert_eq!(fx.sweep().removed, 0);
     assert!(read.exists(), "a graph read today was deleted as idle");
 }
@@ -1658,11 +1692,11 @@ fn test_sweep_old_format_commits_header_read_graph_atime_unchanged() {
         400,
     );
     let graph = current.join("graph.bin");
-    let before = filetime::FileTime::from_last_access_time(&std::fs::metadata(&graph).unwrap());
+    let before = std::fs::metadata(&graph).unwrap().accessed().unwrap();
     let stats = ecp_cli::admin::gc::sweep_old_format_commits(tmp.path(), false).unwrap();
     assert_eq!(stats.removed, 0);
     assert_eq!(
-        filetime::FileTime::from_last_access_time(&std::fs::metadata(&graph).unwrap()),
+        std::fs::metadata(&graph).unwrap().accessed().unwrap(),
         before,
         "gc's header read refreshed the graph's atime"
     );
@@ -1834,9 +1868,9 @@ fn test_sweep_stale_generations_dry_run_building_and_fresh_dirs_not_listed() {
     let fresh_sha = "d".repeat(40);
     for gen in ["1000.10.0", "2000.20.0"] {
         make_named_commit_dir(&commits, &format!("branch_main__{fresh_sha}.gen.{gen}"));
-        filetime::set_file_mtime(
+        std::fs::set_times(
             commits.join(format!("branch_main__{fresh_sha}.gen.{gen}")),
-            filetime::FileTime::now(),
+            std::fs::FileTimes::new().set_modified(std::time::SystemTime::now()),
         )
         .unwrap();
     }
@@ -1860,7 +1894,11 @@ fn test_sweep_generations_keeping_fresh_published_dir_removes_predecessor_keeps_
     let published = commits.join(format!("branch_main__{sha}.gen.2000.20.0"));
     make_named_commit_dir(&commits, old.file_name().unwrap().to_str().unwrap());
     make_named_commit_dir(&commits, published.file_name().unwrap().to_str().unwrap());
-    filetime::set_file_mtime(&published, filetime::FileTime::now()).unwrap();
+    std::fs::set_times(
+        &published,
+        std::fs::FileTimes::new().set_modified(std::time::SystemTime::now()),
+    )
+    .unwrap();
 
     let plain = sweep_stale_generations(tmp.path(), true).unwrap();
     assert!(
@@ -1888,7 +1926,11 @@ fn test_sweep_generations_keeping_two_successive_publishes_leave_one_generation(
     for g in ["2000.20.0", "3000.30.0"] {
         let published = commits.join(name(g));
         make_named_commit_dir(&commits, &name(g));
-        filetime::set_file_mtime(&published, filetime::FileTime::now()).unwrap();
+        std::fs::set_times(
+            &published,
+            std::fs::FileTimes::new().set_modified(std::time::SystemTime::now()),
+        )
+        .unwrap();
         // Back-to-back forced builds: the predecessor is seconds old too.
         ecp_cli::admin::gc::sweep_generations_keeping(tmp.path(), false, Some(&published)).unwrap();
     }

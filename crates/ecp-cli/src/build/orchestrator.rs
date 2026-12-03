@@ -2337,9 +2337,8 @@ mod tests {
         fs::create_dir(&commits).unwrap();
         let sha = parse_sha(SHA).unwrap();
         let base = format!("commit__{SHA}");
-        let settled =
-            filetime::FileTime::from_system_time(SystemTime::now() - Duration::from_secs(60));
-        filetime::set_file_mtime(&commits, settled).unwrap();
+        let settled = SystemTime::now() - Duration::from_secs(60);
+        std::fs::set_times(&commits, std::fs::FileTimes::new().set_modified(settled)).unwrap();
         let (wall, mono) = (SystemTime::now(), std::time::Instant::now());
         let before = CommitIndex::scan_cached_at(&commits, wall, mono).unwrap();
         assert!(before.find(&sha).is_none());
@@ -2348,7 +2347,7 @@ mod tests {
         fs::create_dir(&staging).unwrap();
         fs::write(staging.join("graph.bin"), b"g").unwrap();
         publish_staging(&staging, &commits, &base, &DurablePublish).unwrap();
-        filetime::set_file_mtime(&commits, settled).unwrap();
+        std::fs::set_times(&commits, std::fs::FileTimes::new().set_modified(settled)).unwrap();
 
         let after = CommitIndex::scan_cached_at(&commits, wall, mono).unwrap();
         assert_eq!(after.find(&sha), Some(base.as_str()));

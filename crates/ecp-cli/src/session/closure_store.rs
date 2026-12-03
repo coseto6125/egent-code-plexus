@@ -1641,9 +1641,11 @@ mod tests {
         .unwrap();
         let path = worktree.join("src/caller.ts");
         let before = crate::auto_ensure::mtime_ns_of(&path).unwrap();
-        filetime::set_file_mtime(
+        std::fs::set_times(
             &path,
-            filetime::FileTime::from_unix_time((before / 1_000_000_000) as i64 + 10, 0),
+            std::fs::FileTimes::new().set_modified(
+                std::time::UNIX_EPOCH + std::time::Duration::from_secs(before / 1_000_000_000 + 10),
+            ),
         )
         .unwrap();
         assert_ne!(crate::auto_ensure::mtime_ns_of(&path), Some(before));

@@ -1,6 +1,11 @@
 //! One test binary for this crate's integration tests: one link
 //! instead of one per file. A new `tests/<name>.rs` needs `mod <name>;` here.
 
+#![allow(
+    clippy::incompatible_msrv,
+    reason = "tests are not shipped and build on the CI's stable toolchain; std::fs::set_times needs 1.99"
+)]
+
 #[path = "common/baseline.rs"]
 mod baseline;
 mod common;

@@ -16,7 +16,6 @@ use ecp_cli::admin::gc::sweep_stale_generations;
 use ecp_cli::commit_lookup::{CommitDirListing, CommitIndex, StagingShape};
 use ecp_cli::repo_identity::repo_dir_name_for_cwd;
 use ecp_core::registry::BUILDER_FINGERPRINT;
-use filetime::FileTime;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -78,7 +77,7 @@ fn backdate(path: &Path, then: SystemTime) {
             backdate(&entry.path(), then);
         }
     }
-    filetime::set_file_mtime(path, FileTime::from_system_time(then)).unwrap();
+    std::fs::set_times(path, std::fs::FileTimes::new().set_modified(then)).unwrap();
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
