@@ -1,442 +1,442 @@
 {
   "https://coseto6125.github.io/egent-code-plexus/": {
-    "hash": "d7349896300fc5a3",
-    "date": "2026-11-07"
+    "hash": "0e57df5ffb4d346a",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/compare/": {
-    "hash": "e68be8834f250724",
-    "date": "2026-11-07"
+    "hash": "32264cf4372b444a",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/compare/codegraph/": {
-    "hash": "897b98c020b468b5",
-    "date": "2026-11-07"
+    "hash": "ab33042e15ecafa7",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/compare/gitnexus/": {
-    "hash": "a7c73db35ceb027b",
-    "date": "2026-11-07"
+    "hash": "03cbe33861a45199",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/": {
-    "hash": "e3ec5493b6ddf0a2",
-    "date": "2026-11-07"
+    "hash": "39b1a2c77853197f",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/claude-code/": {
-    "hash": "43523586e6dc4a47",
-    "date": "2026-11-07"
+    "hash": "a5c15e8cc9e75fd6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/codex/": {
-    "hash": "b8a579f0aae0850a",
-    "date": "2026-11-07"
+    "hash": "5b382ac374224f26",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/gemini-cli/": {
-    "hash": "819ef22c8ac1b5f8",
-    "date": "2026-11-07"
+    "hash": "36192cb61795b1e1",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/mcp/": {
-    "hash": "5297cfdd94e8c87b",
-    "date": "2026-11-07"
+    "hash": "eea57158678c44e4",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/integrations/orca/": {
-    "hash": "790e95e7100cd75d",
-    "date": "2026-11-07"
+    "hash": "dd581bbcc2f3b48b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/": {
-    "hash": "e5be08a9708a4a9a",
-    "date": "2026-11-07"
+    "hash": "648921e42f9fba9b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/compare/": {
-    "hash": "48f9758d56055876",
-    "date": "2026-11-07"
+    "hash": "f6f7d18d23182faa",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/compare/codegraph/": {
-    "hash": "021ed5c10c5c75d8",
-    "date": "2026-11-07"
+    "hash": "3a04ecf1137048cf",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/compare/gitnexus/": {
-    "hash": "3ac029cca9c007dd",
-    "date": "2026-11-07"
+    "hash": "a99fd34243cc3d02",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/": {
-    "hash": "9aadc9db8efd2c3d",
-    "date": "2026-11-07"
+    "hash": "24e765d704813308",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/claude-code/": {
-    "hash": "483676cd239981f6",
-    "date": "2026-11-07"
+    "hash": "4c2bbfdfaab2ffd1",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/codex/": {
-    "hash": "21b7b4d367fe7418",
-    "date": "2026-11-07"
+    "hash": "73188af4da9251d3",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/gemini-cli/": {
-    "hash": "e082397203b3a3af",
-    "date": "2026-11-07"
+    "hash": "13674702a9f3a1c6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/mcp/": {
-    "hash": "52112ab87b8b6e2e",
-    "date": "2026-11-07"
+    "hash": "729ef597282fb8c0",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-TW/integrations/orca/": {
-    "hash": "85c84ce1a25fdb93",
-    "date": "2026-11-07"
+    "hash": "376e6b19c133a94b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/": {
-    "hash": "8f1f70fa4b1d2e32",
-    "date": "2026-11-07"
+    "hash": "3662da57321b444b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/compare/": {
-    "hash": "cadeecfbbdcb9620",
-    "date": "2026-11-07"
+    "hash": "415f07d3c13c3560",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/compare/codegraph/": {
-    "hash": "f7a514c21b25fa7c",
-    "date": "2026-11-07"
+    "hash": "3f665a7f61bad3d2",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/compare/gitnexus/": {
-    "hash": "ad92d7cb5f784e6b",
-    "date": "2026-11-07"
+    "hash": "d0d109927c266f20",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/": {
-    "hash": "5cd9bd0a1cd4fbd7",
-    "date": "2026-11-07"
+    "hash": "5761096754a65581",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/claude-code/": {
-    "hash": "a70289c8e671c8c2",
-    "date": "2026-11-07"
+    "hash": "9da48fab262dcc55",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/codex/": {
-    "hash": "b271b63e44712175",
-    "date": "2026-11-07"
+    "hash": "f228f7875c1ea7e5",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/gemini-cli/": {
-    "hash": "6f2dd79e72f9a04c",
-    "date": "2026-11-07"
+    "hash": "dc968bf7eb916127",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/mcp/": {
-    "hash": "4a80ed805ff039ee",
-    "date": "2026-11-07"
+    "hash": "8b8344f291eec0df",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/zh-CN/integrations/orca/": {
-    "hash": "3fbbb24152464732",
-    "date": "2026-11-07"
+    "hash": "d476c3ce7c033977",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/": {
-    "hash": "2ffc13b8e27a4eb2",
-    "date": "2026-11-07"
+    "hash": "93492248a3cc53a2",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/compare/": {
-    "hash": "1f5d7ee4e724a8e5",
-    "date": "2026-11-07"
+    "hash": "23871308c84a9b20",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/compare/codegraph/": {
-    "hash": "227ad08bc112c6eb",
-    "date": "2026-11-07"
+    "hash": "b3a8e71f91289ef9",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/compare/gitnexus/": {
-    "hash": "f740abb253d05d50",
-    "date": "2026-11-07"
+    "hash": "d5203d58bb7bdfd6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/": {
-    "hash": "a387e57dca839ac2",
-    "date": "2026-11-07"
+    "hash": "932957ea6b4bdeaf",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/claude-code/": {
-    "hash": "a734bf6e0f8e6baf",
-    "date": "2026-11-07"
+    "hash": "d71702a69f3565f4",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/codex/": {
-    "hash": "85897262607679ed",
-    "date": "2026-11-07"
+    "hash": "d673641f8a8ce3c6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/gemini-cli/": {
-    "hash": "ea2f2d2c626a03b9",
-    "date": "2026-11-07"
+    "hash": "7635db935adb8900",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/mcp/": {
-    "hash": "f2973c4959244ac3",
-    "date": "2026-11-07"
+    "hash": "3cc7b0fbc1b539af",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ja/integrations/orca/": {
-    "hash": "a723eaf75d9b7b95",
-    "date": "2026-11-07"
+    "hash": "59fe35556a895b07",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/": {
-    "hash": "f2064a811955f670",
-    "date": "2026-11-07"
+    "hash": "36911cd95b295bd9",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/compare/": {
-    "hash": "bb0d29cd226de160",
-    "date": "2026-11-07"
+    "hash": "3f990456d75aa1c6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/compare/codegraph/": {
-    "hash": "1225dfa5961f611f",
-    "date": "2026-11-07"
+    "hash": "8d16560f0a6f7f07",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/compare/gitnexus/": {
-    "hash": "feefa0f2f7712c54",
-    "date": "2026-11-07"
+    "hash": "8f6a363324450927",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/": {
-    "hash": "07ded637ffe1d58e",
-    "date": "2026-11-07"
+    "hash": "2e486e7bab75c596",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/claude-code/": {
-    "hash": "00931558e8e33ef8",
-    "date": "2026-11-07"
+    "hash": "afb07f626f27af2f",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/codex/": {
-    "hash": "a28efa090eba7c19",
-    "date": "2026-11-07"
+    "hash": "e1f7ecb88f1ba8d4",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/gemini-cli/": {
-    "hash": "2848934a2717a2e9",
-    "date": "2026-11-07"
+    "hash": "f7266c6a7ee09a2b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/mcp/": {
-    "hash": "a8ee576657fac61b",
-    "date": "2026-11-07"
+    "hash": "bcabb7630baa2a56",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ko/integrations/orca/": {
-    "hash": "66eba1cee5b559db",
-    "date": "2026-11-07"
+    "hash": "02e8a85f595bb687",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/": {
-    "hash": "fbbf001a309dc6b4",
-    "date": "2026-11-07"
+    "hash": "8d939c9193f42c5c",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/compare/": {
-    "hash": "861dc7c8690ffcc2",
-    "date": "2026-11-07"
+    "hash": "7d49308d6fd618e0",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/compare/codegraph/": {
-    "hash": "fdcfbb53751fe163",
-    "date": "2026-11-07"
+    "hash": "bceae97e7ea66edf",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/compare/gitnexus/": {
-    "hash": "c4c249cc8369b4b6",
-    "date": "2026-11-07"
+    "hash": "d1d9166d8b8ae00e",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/": {
-    "hash": "eb4c5d75b6546baa",
-    "date": "2026-11-07"
+    "hash": "163fe4609ef5a23d",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/claude-code/": {
-    "hash": "d0fc6af3bb1c73af",
-    "date": "2026-11-07"
+    "hash": "8f956a556b8c38c7",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/codex/": {
-    "hash": "ee97a43f33f58c48",
-    "date": "2026-11-07"
+    "hash": "04192b956a591ea8",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/gemini-cli/": {
-    "hash": "34b5bf876469b8e6",
-    "date": "2026-11-07"
+    "hash": "38e4fd791ebfe0a3",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/mcp/": {
-    "hash": "0cda09d3808421fd",
-    "date": "2026-11-07"
+    "hash": "c04d503ddb18f0f2",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/es/integrations/orca/": {
-    "hash": "f2b06e1a5730842e",
-    "date": "2026-11-07"
+    "hash": "ee888940ab4da553",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/": {
-    "hash": "f805db8362efc9c2",
-    "date": "2026-11-07"
+    "hash": "5670fe76a048da71",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/compare/": {
-    "hash": "23f1df96b0dbcc77",
-    "date": "2026-11-07"
+    "hash": "d8f1fe736a2fd16e",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/compare/codegraph/": {
-    "hash": "eb5934d3ee130160",
-    "date": "2026-11-07"
+    "hash": "9efbbdff9356c309",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/compare/gitnexus/": {
-    "hash": "0f18e998948574e0",
-    "date": "2026-11-07"
+    "hash": "97eeae8d3fa6cbaa",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/": {
-    "hash": "0a95d9fa38364994",
-    "date": "2026-11-07"
+    "hash": "08230b52bff445e6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/claude-code/": {
-    "hash": "1e584dd964d7dc1c",
-    "date": "2026-11-07"
+    "hash": "4c5a468a27b6e95b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/codex/": {
-    "hash": "aaefeab3abd42b7a",
-    "date": "2026-11-07"
+    "hash": "57c71a7a53103c4c",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/gemini-cli/": {
-    "hash": "679650ea55b2f582",
-    "date": "2026-11-07"
+    "hash": "a4166d4be02355df",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/mcp/": {
-    "hash": "6628b797d0dcc9ca",
-    "date": "2026-11-07"
+    "hash": "429e6f4ffbb319ce",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/pt-BR/integrations/orca/": {
-    "hash": "7b9610afe3aaa547",
-    "date": "2026-11-07"
+    "hash": "0c6a604c4d6811ec",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/": {
-    "hash": "82a60fff537dbb86",
-    "date": "2026-11-07"
+    "hash": "abc1132f5fa19822",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/compare/": {
-    "hash": "2e9a242a7bf6a9d8",
-    "date": "2026-11-07"
+    "hash": "4f859480172f5912",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/compare/codegraph/": {
-    "hash": "3ed0128f185db066",
-    "date": "2026-11-07"
+    "hash": "36e8e91f2dd34cbf",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/compare/gitnexus/": {
-    "hash": "4ab76fb0fd0dca44",
-    "date": "2026-11-07"
+    "hash": "5a303f4b75852ba5",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/": {
-    "hash": "86e949bf195b9e40",
-    "date": "2026-11-07"
+    "hash": "e706df4fd8768d49",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/claude-code/": {
-    "hash": "e76968d78332a619",
-    "date": "2026-11-07"
+    "hash": "7d9b0f99568ce29c",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/codex/": {
-    "hash": "ffbb7577d3373a4a",
-    "date": "2026-11-07"
+    "hash": "b65687a595efb9da",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/gemini-cli/": {
-    "hash": "321ba6e9b35c0404",
-    "date": "2026-11-07"
+    "hash": "dafbb2b866452366",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/mcp/": {
-    "hash": "be4e734bb7c50926",
-    "date": "2026-11-07"
+    "hash": "21eb9dcd1b787ede",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/ru/integrations/orca/": {
-    "hash": "094508e651302c59",
-    "date": "2026-11-07"
+    "hash": "40284f6db30bac19",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/": {
-    "hash": "879aed8ec9292c74",
-    "date": "2026-11-07"
+    "hash": "d72a9bdebda7e943",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/compare/": {
-    "hash": "bfe8bd71ad232a23",
-    "date": "2026-11-07"
+    "hash": "d0db311de80413e8",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/compare/codegraph/": {
-    "hash": "f3a6185607176a8a",
-    "date": "2026-11-07"
+    "hash": "228230ed32d68ddd",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/compare/gitnexus/": {
-    "hash": "f3bdf44df576e735",
-    "date": "2026-11-07"
+    "hash": "4ea0b4b7ef1f7107",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/": {
-    "hash": "a3e694c2b9a0238b",
-    "date": "2026-11-07"
+    "hash": "ef2d5e0f0c37727a",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/claude-code/": {
-    "hash": "1067f5ca398a9154",
-    "date": "2026-11-07"
+    "hash": "d800f177a9e6fe15",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/codex/": {
-    "hash": "7d4db7e439875687",
-    "date": "2026-11-07"
+    "hash": "44d6b156d8cfb27b",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/gemini-cli/": {
-    "hash": "a3ef31d656e72374",
-    "date": "2026-11-07"
+    "hash": "9f0a27266a9873ca",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/mcp/": {
-    "hash": "73b886f4ee0d14dc",
-    "date": "2026-11-07"
+    "hash": "696de543cda922dc",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/hi/integrations/orca/": {
-    "hash": "2f86b37f6142dce6",
-    "date": "2026-11-07"
+    "hash": "3c488f6713971ffb",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/": {
-    "hash": "54653b5542d76226",
-    "date": "2026-11-07"
+    "hash": "4cbfec186ef88c98",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/compare/": {
-    "hash": "9fa0cd75ccf70b97",
-    "date": "2026-11-07"
+    "hash": "930f4c4b20769a14",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/compare/codegraph/": {
-    "hash": "b89d6c2b29b7625b",
-    "date": "2026-11-07"
+    "hash": "2f774e667f3263aa",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/compare/gitnexus/": {
-    "hash": "6136e92b0757b26c",
-    "date": "2026-11-07"
+    "hash": "85821689dca74478",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/": {
-    "hash": "5813059629ff20e0",
-    "date": "2026-11-07"
+    "hash": "a23c263a4d2220bb",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/claude-code/": {
-    "hash": "656e7e92fa53603f",
-    "date": "2026-11-07"
+    "hash": "a0683341f856ef97",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/codex/": {
-    "hash": "ddb96e932c4958d0",
-    "date": "2026-11-07"
+    "hash": "1ca91c5d2ac9cca8",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/gemini-cli/": {
-    "hash": "fc55f7dee3ccf13e",
-    "date": "2026-11-07"
+    "hash": "cbb10c0d9445838e",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/mcp/": {
-    "hash": "d69064b3283e6438",
-    "date": "2026-11-07"
+    "hash": "bf94c6805caec4ee",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/fr/integrations/orca/": {
-    "hash": "004685f2bc516423",
-    "date": "2026-11-07"
+    "hash": "fd7f84c0b34dd083",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/": {
-    "hash": "4233c5e973ad1b91",
-    "date": "2026-11-07"
+    "hash": "c1e0077bdd9fefc6",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/compare/": {
-    "hash": "67e0e3a729adaf65",
-    "date": "2026-11-07"
+    "hash": "81810d9f4436af28",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/compare/codegraph/": {
-    "hash": "143e2efd302e8e18",
-    "date": "2026-11-07"
+    "hash": "bc361848111d4dab",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/compare/gitnexus/": {
-    "hash": "fdd0058d4548b8c7",
-    "date": "2026-11-07"
+    "hash": "a5bcc478a5452bd8",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/": {
-    "hash": "453b0fe372dccbc2",
-    "date": "2026-11-07"
+    "hash": "62d89cfca228af2f",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/claude-code/": {
-    "hash": "04e8f06cdbb7351b",
-    "date": "2026-11-07"
+    "hash": "9ba592740deda91f",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/codex/": {
-    "hash": "00ee8e3668292827",
-    "date": "2026-11-07"
+    "hash": "b7008ccfd7e93f4a",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/gemini-cli/": {
-    "hash": "701132655a2d7526",
-    "date": "2026-11-07"
+    "hash": "a0e73d7cefd60f08",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/mcp/": {
-    "hash": "367e5a9f31a0fdd4",
-    "date": "2026-11-07"
+    "hash": "9316e482c4e453be",
+    "date": "2026-12-03"
   },
   "https://coseto6125.github.io/egent-code-plexus/de/integrations/orca/": {
-    "hash": "c2d9ce1f3cc4f1a4",
-    "date": "2026-11-07"
+    "hash": "41ed45aa48febfc0",
+    "date": "2026-12-03"
   }
 }
