@@ -580,16 +580,16 @@ mod tests {
         sha
     }
 
-    fn set_mtime(path: &Path, secs: i64) {
+    fn set_mtime(path: &Path, secs: u64) {
         std::fs::set_times(
             path,
             std::fs::FileTimes::new()
-                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs as u64)),
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
         )
         .unwrap();
     }
 
-    fn dir_with_meta(commits: &Path, name: &str, meta_mtime: i64) -> PathBuf {
+    fn dir_with_meta(commits: &Path, name: &str, meta_mtime: u64) -> PathBuf {
         let dir = commits.join(name);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("meta.json"), b"{}").unwrap();

@@ -1953,7 +1953,7 @@ mod sha_lock_sweep_tests {
             .status()
             .unwrap();
         assert!(made.success(), "setup: mkfifo");
-        // Path-based: `set_file_mtime` opens the file, and a FIFO open blocks.
+        // Path-based: a setter that opens the file would block on the FIFO.
         let when = SystemTime::now() - Duration::from_secs(60);
         std::fs::set_times_nofollow(
             &fifo,

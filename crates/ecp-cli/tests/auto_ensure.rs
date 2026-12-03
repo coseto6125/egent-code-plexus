@@ -1,3 +1,4 @@
+use crate::common;
 use ecp_cli::auto_ensure::{
     ensure_index, head_sha_sidecar_path, write_head_sha_sidecar_with_sha, EnsureResult,
 };
@@ -226,11 +227,7 @@ fn test_ensure_index_head_sha_sidecar_lost_graph_at_head_reports_prior_edits_sta
         // Both edits predate the graph: the mtime walk reports nothing.
         let past = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
         for file in ["untracked.rs", "src.rs"] {
-            std::fs::set_times(
-                wt.path().join(file),
-                std::fs::FileTimes::new().set_modified(past),
-            )
-            .unwrap();
+            common::set_mtime(wt.path().join(file), past);
         }
         match ensure_index(&graph_path, wt.path()).unwrap() {
             EnsureResult::Stale {
@@ -289,11 +286,7 @@ fn test_ensure_index_head_sha_sidecar_other_sha_graph_at_head_reports_untracked_
     write_valid_empty_graph(&graph_path);
     write_head_sha_sidecar_with_sha(&graph_path, &"0".repeat(40));
     let past = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
-    std::fs::set_times(
-        wt.path().join("untracked.rs"),
-        std::fs::FileTimes::new().set_modified(past),
-    )
-    .unwrap();
+    common::set_mtime(wt.path().join("untracked.rs"), past);
     match ensure_index(&graph_path, wt.path()).unwrap() {
         EnsureResult::Stale {
             dirty_files: Some(set),
