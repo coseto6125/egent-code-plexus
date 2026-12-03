@@ -12,11 +12,11 @@
 //! build one new generation and make it current. A slice that bumps the
 //! fingerprint moves the test to the second arm without an edit.
 
+use crate::common;
 use ecp_cli::admin::gc::sweep_stale_generations;
 use ecp_cli::commit_lookup::{CommitDirListing, CommitIndex, StagingShape};
 use ecp_cli::repo_identity::repo_dir_name_for_cwd;
 use ecp_core::registry::BUILDER_FINGERPRINT;
-use filetime::FileTime;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -78,7 +78,7 @@ fn backdate(path: &Path, then: SystemTime) {
             backdate(&entry.path(), then);
         }
     }
-    filetime::set_file_mtime(path, FileTime::from_system_time(then)).unwrap();
+    common::set_mtime(path, then);
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {

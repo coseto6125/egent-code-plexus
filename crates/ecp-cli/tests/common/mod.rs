@@ -6,8 +6,10 @@
 pub mod peer_harness;
 pub mod stored;
 
+use std::fs::{self, FileTimes};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::SystemTime;
 
 /// Run a `git` invocation and panic with stderr if it fails. Used by every
 /// integration test that builds a tempdir repo + indexes it via `ecp admin
@@ -110,4 +112,23 @@ pub fn init_and_analyze(repo: &Path) {
         "admin index failed: stderr={}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+/// Sets `path`'s modification time. Path-based, so `path` may be a directory:
+/// `File::set_modified` cannot open one on Windows.
+#[expect(
+    clippy::incompatible_msrv,
+    reason = "tests build on the CI's stable toolchain; std::fs::set_times needs 1.99"
+)]
+pub fn set_mtime(path: impl AsRef<Path>, time: SystemTime) {
+    fs::set_times(path, FileTimes::new().set_modified(time)).unwrap();
+}
+
+/// Sets `path`'s access time, leaving its modification time as it is.
+#[expect(
+    clippy::incompatible_msrv,
+    reason = "tests build on the CI's stable toolchain; std::fs::set_times needs 1.99"
+)]
+pub fn set_atime(path: impl AsRef<Path>, time: SystemTime) {
+    fs::set_times(path, FileTimes::new().set_accessed(time)).unwrap();
 }

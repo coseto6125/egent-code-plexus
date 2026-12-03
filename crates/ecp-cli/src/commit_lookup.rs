@@ -522,8 +522,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let graph_bin = dir.join("graph.bin");
         std::fs::write(&graph_bin, b"x").unwrap();
-        let t = filetime::FileTime::from_unix_time(mtime_secs as i64, 0);
-        filetime::set_file_mtime(&graph_bin, t).unwrap();
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime_secs);
+        std::fs::set_times(&graph_bin, std::fs::FileTimes::new().set_modified(t)).unwrap();
         dir
     }
 
@@ -580,11 +580,16 @@ mod tests {
         sha
     }
 
-    fn set_mtime(path: &Path, secs: i64) {
-        filetime::set_file_mtime(path, filetime::FileTime::from_unix_time(secs, 0)).unwrap();
+    fn set_mtime(path: &Path, secs: u64) {
+        std::fs::set_times(
+            path,
+            std::fs::FileTimes::new()
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+        )
+        .unwrap();
     }
 
-    fn dir_with_meta(commits: &Path, name: &str, meta_mtime: i64) -> PathBuf {
+    fn dir_with_meta(commits: &Path, name: &str, meta_mtime: u64) -> PathBuf {
         let dir = commits.join(name);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("meta.json"), b"{}").unwrap();
@@ -843,9 +848,9 @@ mod tests {
         let commits = tmp.path().join("commits");
         std::fs::create_dir_all(commits.join(format!("commit__{SHA}"))).unwrap();
         let now = SystemTime::now();
-        filetime::set_file_mtime(
+        std::fs::set_times(
             &commits,
-            filetime::FileTime::from_system_time(now - Duration::from_secs(60)),
+            std::fs::FileTimes::new().set_modified(now - Duration::from_secs(60)),
         )
         .unwrap();
         (tmp, commits, now)
@@ -876,7 +881,7 @@ mod tests {
     #[test]
     fn test_scan_cached_at_racy_mtime_rescans() {
         let (_tmp, commits, wall) = settled_commits();
-        filetime::set_file_mtime(&commits, filetime::FileTime::from_system_time(wall)).unwrap();
+        std::fs::set_times(&commits, std::fs::FileTimes::new().set_modified(wall)).unwrap();
         let mono = Instant::now();
         let first = CommitIndex::scan_cached_at(&commits, wall, mono).unwrap();
         let second = CommitIndex::scan_cached_at(&commits, wall, mono).unwrap();
@@ -886,9 +891,9 @@ mod tests {
     #[test]
     fn test_scan_cached_at_future_mtime_rescans() {
         let (_tmp, commits, wall) = settled_commits();
-        filetime::set_file_mtime(
+        std::fs::set_times(
             &commits,
-            filetime::FileTime::from_system_time(wall + Duration::from_secs(60)),
+            std::fs::FileTimes::new().set_modified(wall + Duration::from_secs(60)),
         )
         .unwrap();
         let mono = Instant::now();

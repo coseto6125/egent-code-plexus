@@ -3349,10 +3349,8 @@ mod session_heartbeat_tests {
     }
 
     fn age_file(path: &Path, secs: u64) {
-        let t = filetime::FileTime::from_system_time(
-            std::time::SystemTime::now() - std::time::Duration::from_secs(secs),
-        );
-        filetime::set_file_mtime(path, t).unwrap();
+        let t = std::time::SystemTime::now() - std::time::Duration::from_secs(secs);
+        std::fs::set_times(path, std::fs::FileTimes::new().set_modified(t)).unwrap();
     }
 
     #[test]
