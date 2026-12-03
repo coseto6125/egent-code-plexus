@@ -39,7 +39,7 @@ smallvec = "1.13"
 compact_str = { version = "0.10", features = ["serde"] }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", features = ["process", "signal"] }
+nix = { version = "0.32", features = ["process", "signal"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"
