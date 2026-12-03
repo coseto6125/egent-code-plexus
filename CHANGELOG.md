@@ -6,6 +6,11 @@
 
 - compute cross-pr-conflict from keyed impact caches in a serialized gate (#941)
 
+### Dependencies
+
+- url 2.5.9 fixes RUSTSEC-2026-0592 (#941)
+- etoon 0.9.0 (#922), plus routine minor and patch bumps (#920, #924, #925, #927, #940, #945)
+
 ## v0.18.0 - 2026-11-07
 
 ### Features
