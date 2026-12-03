@@ -44,8 +44,22 @@ jobs:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
+          # A run gets secrets from the store of the actor that triggered
+          # it: a Dependabot-triggered run reads Dependabot secrets, not
+          # Actions secrets, and a fork PR reads none. Without this check
+          # an empty token only printed the warning below, so Dependabot
+          # PRs silently stayed unarmed.
+          if [ -z "$GH_TOKEN" ]; then
+            if [ "$SAME_REPO" = true ]; then
+              echo "::error::AUTO_MERGE_PAT is empty for a run triggered by $GITHUB_ACTOR. A Dependabot-triggered run reads it from Dependabot secrets: gh secret set AUTO_MERGE_PAT --app dependabot"
+              exit 1
+            fi
+            echo "::notice::fork PR #$PR gets no secrets; auto-merge not armed"
+            exit 0
+          fi
           if gh pr merge "$PR" --repo "$REPO" --squash --auto --delete-branch 2>&1; then
             echo "✓ auto-merge enabled for #$PR"
             # Add `merge-queue` label so ecp dev pr-gate lets this PR
