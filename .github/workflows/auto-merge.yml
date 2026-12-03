@@ -54,7 +54,9 @@ jobs:
           # PRs silently stayed unarmed.
           if [ -z "$GH_TOKEN" ]; then
             if [ "$SAME_REPO" = true ]; then
-              echo "::error::AUTO_MERGE_PAT is empty for a run triggered by $GITHUB_ACTOR. A Dependabot-triggered run reads it from Dependabot secrets: gh secret set AUTO_MERGE_PAT --app dependabot"
+              store=actions
+              [ "$GITHUB_ACTOR" = "dependabot[bot]" ] && store=dependabot
+              echo "::error::AUTO_MERGE_PAT is empty for a run triggered by $GITHUB_ACTOR. Add it to the $store secrets: gh secret set AUTO_MERGE_PAT --app $store"
               exit 1
             fi
             echo "::notice::fork PR #$PR gets no secrets; auto-merge not armed"
