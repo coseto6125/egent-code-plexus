@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.18.1 - 2026-12-03
+
+### Bug Fixes
+
+- compute cross-pr-conflict from keyed impact caches in a serialized gate (#941)
+
 ## v0.18.0 - 2026-11-07
 
 ### Features
